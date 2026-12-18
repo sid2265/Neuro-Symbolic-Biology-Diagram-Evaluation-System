@@ -1,0 +1,1 @@
+"""BioDiagramAI application package."""

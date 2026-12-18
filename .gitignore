@@ -1,0 +1,62 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyd
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# IDE files
+.vscode/
+.idea/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# Dataset files
+dataset/raw/
+dataset/images/
+dataset/processed/
+dataset/annotations/*.zip
+
+# Model weights and checkpoints
+models/weights/
+models/checkpoints/
+*.pt
+*.pth
+*.onnx
+*.ckpt
+
+# Generated outputs
+artifacts/
+outputs/
+reports/generated/
+
+# Logs
+logs/
+*.log
+
+# Temporary files
+tmp/
+temp/
+
+# Testing and coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Build files
+build/
+dist/
+*.egg-info/
+
+# OS files
+.DS_Store
+Thumbs.db

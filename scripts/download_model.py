@@ -1,0 +1,1 @@
+"""Download configured model artifacts."""

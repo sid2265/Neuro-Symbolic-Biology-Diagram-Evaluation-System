@@ -1,0 +1,45 @@
+# Core image processing
+opencv-python
+Pillow
+numpy
+
+# Machine Learning
+torch
+torchvision
+scikit-learn
+
+# Object Detection
+ultralytics
+
+# OCR
+paddleocr
+
+# Graph Representation
+networkx
+
+# Backend
+fastapi
+uvicorn
+python-multipart
+
+# Frontend
+streamlit
+
+# Data Validation
+pydantic
+jsonschema
+
+# Database
+sqlalchemy
+
+# Testing
+pytest
+pytest-cov
+
+# Configuration
+PyYAML
+
+# Notebook and Dataset Exploration
+jupyter
+pandas
+matplotlib

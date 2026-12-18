@@ -1,0 +1,1 @@
+"""Load assessment definitions."""
