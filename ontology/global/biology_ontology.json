@@ -1,1 +1,565 @@
-{}
+
+{
+  "metadata": {
+    "ontology_id": "biology_base",
+    "name": "Global Biological Base Ontology",
+    "version": "1.0.0",
+    "schema_version": "1.0.0",
+    "description": "A reusable foundation of biological entities, relationship types, and broadly applicable biological facts for multiple diagram categories.",
+    "scope": "general_biology",
+    "status": "initial",
+    "source_policy": "Biological facts must be verified using reliable biological references before being used for evaluation."
+  },
+  "entity_categories": [
+    "biological_level",
+    "organism",
+    "structure",
+    "organelle",
+    "molecule",
+    "biological_material",
+    "process",
+    "process_stage",
+    "anatomical_structure",
+    "cell_type",
+    "tissue_type",
+    "organ_type",
+    "organ_system"
+  ],
+  "entities": [
+    {
+      "id": "bio.cell",
+      "name": "Cell",
+      "category": "biological_level",
+      "description": "The basic structural and functional unit of living organisms.",
+      "synonyms": [
+        "Biological Cell"
+      ],
+      "properties": {
+        "organization_level": "cellular"
+      }
+    },
+    {
+      "id": "bio.tissue",
+      "name": "Tissue",
+      "category": "biological_level",
+      "description": "A biological organization of cells and associated material working together to perform functions.",
+      "synonyms": [],
+      "properties": {
+        "organization_level": "tissue"
+      }
+    },
+    {
+      "id": "bio.organ",
+      "name": "Organ",
+      "category": "biological_level",
+      "description": "A biological structure composed of multiple tissues that performs one or more functions.",
+      "synonyms": [],
+      "properties": {
+        "organization_level": "organ"
+      }
+    },
+    {
+      "id": "bio.organ_system",
+      "name": "Organ System",
+      "category": "organ_system",
+      "description": "A group of organs that work together to perform related biological functions.",
+      "synonyms": [
+        "Body System"
+      ],
+      "properties": {
+        "organization_level": "organ_system"
+      }
+    },
+    {
+      "id": "bio.organism",
+      "name": "Organism",
+      "category": "organism",
+      "description": "An individual living biological entity.",
+      "synonyms": [
+        "Living Organism"
+      ],
+      "properties": {
+        "organization_level": "organism"
+      }
+    },
+    {
+      "id": "bio.cell_membrane",
+      "name": "Cell Membrane",
+      "category": "structure",
+      "description": "A selectively permeable boundary that surrounds the cell and regulates exchange with its environment.",
+      "synonyms": [
+        "Plasma Membrane",
+        "Cell Surface Membrane"
+      ],
+      "properties": {
+        "location": "cell_boundary"
+      }
+    },
+    {
+      "id": "bio.cytoplasm",
+      "name": "Cytoplasm",
+      "category": "biological_material",
+      "description": "The material inside the cell membrane and outside the nucleus in a typical eukaryotic cell, including cytosol and cellular structures.",
+      "synonyms": [
+        "Cell Cytoplasm"
+      ],
+      "properties": {}
+    },
+    {
+      "id": "bio.nucleus",
+      "name": "Nucleus",
+      "category": "organelle",
+      "description": "A membrane-bound organelle in eukaryotic cells that contains most of the cell's genetic material.",
+      "synonyms": [
+        "Cell Nucleus"
+      ],
+      "properties": {
+        "membrane_bound": true
+      }
+    },
+    {
+      "id": "bio.mitochondrion",
+      "name": "Mitochondrion",
+      "category": "organelle",
+      "description": "An organelle involved in cellular respiration and energy conversion in eukaryotic cells.",
+      "synonyms": [
+        "Mitochondria",
+        "Mitochondrion"
+      ],
+      "properties": {
+        "membrane_bound": true
+      }
+    },
+    {
+      "id": "bio.chloroplast",
+      "name": "Chloroplast",
+      "category": "organelle",
+      "description": "A plastid in plants and many algae where photosynthesis takes place.",
+      "synonyms": [
+        "Chloroplasts"
+      ],
+      "properties": {
+        "membrane_bound": true
+      }
+    },
+    {
+      "id": "bio.cell_wall",
+      "name": "Cell Wall",
+      "category": "structure",
+      "description": "A structural layer outside the cell membrane found in plants, fungi, many algae, and many prokaryotes, with composition varying by organism.",
+      "synonyms": [
+        "Cellular Wall"
+      ],
+      "properties": {
+        "location": "outside_cell_membrane"
+      }
+    },
+    {
+      "id": "bio.vacuole",
+      "name": "Vacuole",
+      "category": "organelle",
+      "description": "A membrane-bound compartment involved in storage and other cellular functions.",
+      "synonyms": [
+        "Vacuoles"
+      ],
+      "properties": {
+        "membrane_bound": true
+      }
+    },
+    {
+      "id": "bio.ribosome",
+      "name": "Ribosome",
+      "category": "structure",
+      "description": "A molecular structure responsible for protein synthesis.",
+      "synonyms": [
+        "Ribosomes"
+      ],
+      "properties": {
+        "membrane_bound": false
+      }
+    },
+    {
+      "id": "bio.endoplasmic_reticulum",
+      "name": "Endoplasmic Reticulum",
+      "category": "organelle",
+      "description": "A membrane network involved in protein and lipid synthesis, processing, and transport.",
+      "synonyms": [
+        "ER",
+        "Endoplasmic Reticulum"
+      ],
+      "properties": {
+        "membrane_bound": true
+      }
+    },
+    {
+      "id": "bio.golgi_apparatus",
+      "name": "Golgi Apparatus",
+      "category": "organelle",
+      "description": "An organelle that modifies, sorts, and packages proteins and lipids.",
+      "synonyms": [
+        "Golgi Body",
+        "Golgi Complex"
+      ],
+      "properties": {
+        "membrane_bound": true
+      }
+    },
+    {
+      "id": "bio.dna",
+      "name": "DNA",
+      "category": "molecule",
+      "description": "Deoxyribonucleic acid, a molecule that stores hereditary information in many living organisms.",
+      "synonyms": [
+        "Deoxyribonucleic Acid"
+      ],
+      "properties": {
+        "molecule_type": "nucleic_acid"
+      }
+    },
+    {
+      "id": "bio.rna",
+      "name": "RNA",
+      "category": "molecule",
+      "description": "Ribonucleic acid, a molecule involved in gene expression and other biological functions.",
+      "synonyms": [
+        "Ribonucleic Acid"
+      ],
+      "properties": {
+        "molecule_type": "nucleic_acid"
+      }
+    },
+    {
+      "id": "bio.protein",
+      "name": "Protein",
+      "category": "molecule",
+      "description": "A biological macromolecule composed of amino acids that performs diverse cellular and organismal functions.",
+      "synonyms": [
+        "Proteins"
+      ],
+      "properties": {
+        "molecule_type": "macromolecule"
+      }
+    },
+    {
+      "id": "bio.photosynthesis",
+      "name": "Photosynthesis",
+      "category": "process",
+      "description": "A biological process in which light energy is converted into chemical energy, with carbon fixation occurring in oxygenic photosynthesis.",
+      "synonyms": [],
+      "properties": {
+        "process_type": "energy_conversion"
+      }
+    },
+    {
+      "id": "bio.cellular_respiration",
+      "name": "Cellular Respiration",
+      "category": "process",
+      "description": "A set of metabolic processes through which cells extract energy from molecules such as glucose and transfer it into usable forms such as ATP.",
+      "synonyms": [
+        "Cell Respiration"
+      ],
+      "properties": {
+        "process_type": "energy_conversion"
+      }
+    },
+    {
+      "id": "bio.protein_synthesis",
+      "name": "Protein Synthesis",
+      "category": "process",
+      "description": "The biological process through which information encoded in nucleic acids is used to produce proteins.",
+      "synonyms": [
+        "Translation and Related Protein Production"
+      ],
+      "properties": {
+        "process_type": "biosynthesis"
+      }
+    },
+    {
+      "id": "bio.atp",
+      "name": "ATP",
+      "category": "molecule",
+      "description": "A molecule that serves as a major energy-transfer medium in cells.",
+      "synonyms": [
+        "Adenosine Triphosphate"
+      ],
+      "properties": {
+        "molecule_type": "nucleotide"
+      }
+    }
+  ],
+  "relation_types": [
+    {
+      "id": "rel.contains",
+      "name": "Contains",
+      "description": "Indicates that a biological structure contains another structure or material.",
+      "domain": [
+        "biological_level",
+        "organism",
+        "structure",
+        "organelle",
+        "anatomical_structure",
+        "organ_system",
+        "cell_type",
+        "tissue_type",
+        "organ_type"
+      ],
+      "range": [
+        "biological_level",
+        "structure",
+        "organelle",
+        "molecule",
+        "biological_material",
+        "anatomical_structure",
+        "cell_type",
+        "tissue_type",
+        "organ_type"
+      ]
+    },
+    {
+      "id": "rel.part_of",
+      "name": "Part Of",
+      "description": "Indicates that one biological entity is a constituent part of another.",
+      "domain": [
+        "biological_level",
+        "structure",
+        "organelle",
+        "molecule",
+        "biological_material",
+        "anatomical_structure",
+        "cell_type",
+        "tissue_type",
+        "organ_type",
+        "organ_system"
+      ],
+      "range": [
+        "biological_level",
+        "organism",
+        "structure",
+        "organelle",
+        "biological_material",
+        "anatomical_structure",
+        "cell_type",
+        "tissue_type",
+        "organ_type",
+        "organ_system"
+      ]
+    },
+    {
+      "id": "rel.surrounds",
+      "name": "Surrounds",
+      "description": "Indicates that one structure forms a boundary around another entity.",
+      "domain": [
+        "structure",
+        "organelle",
+        "anatomical_structure"
+      ],
+      "range": [
+        "biological_level",
+        "structure",
+        "organelle",
+        "biological_material",
+        "anatomical_structure"
+      ]
+    },
+    {
+      "id": "rel.located_in",
+      "name": "Located In",
+      "description": "Indicates the location of an entity within a biological structure or organism.",
+      "domain": [
+        "structure",
+        "organelle",
+        "molecule",
+        "biological_material",
+        "process",
+        "process_stage",
+        "anatomical_structure",
+        "cell_type",
+        "tissue_type",
+        "organ_type"
+      ],
+      "range": [
+        "biological_level",
+        "organism",
+        "structure",
+        "organelle",
+        "biological_material",
+        "anatomical_structure",
+        "cell_type",
+        "tissue_type",
+        "organ_type",
+        "organ_system"
+      ]
+    },
+    {
+      "id": "rel.performs_function",
+      "name": "Performs Function",
+      "description": "Indicates that a biological entity carries out a biological function or process.",
+      "domain": [
+        "biological_level",
+        "organism",
+        "structure",
+        "organelle",
+        "anatomical_structure",
+        "cell_type",
+        "tissue_type",
+        "organ_type",
+        "organ_system"
+      ],
+      "range": [
+        "process"
+      ]
+    },
+    {
+      "id": "rel.participates_in",
+      "name": "Participates In",
+      "description": "Indicates that an entity takes part in a biological process.",
+      "domain": [
+        "biological_level",
+        "organism",
+        "structure",
+        "organelle",
+        "molecule",
+        "biological_material",
+        "anatomical_structure"
+      ],
+      "range": [
+        "process",
+        "process_stage"
+      ]
+    },
+    {
+      "id": "rel.produces",
+      "name": "Produces",
+      "description": "Indicates that a biological process or entity produces another biological entity or material.",
+      "domain": [
+        "biological_level",
+        "organism",
+        "structure",
+        "organelle",
+        "molecule",
+        "process",
+        "process_stage",
+        "anatomical_structure"
+      ],
+      "range": [
+        "molecule",
+        "biological_material",
+        "structure"
+      ]
+    },
+    {
+      "id": "rel.transforms_into",
+      "name": "Transforms Into",
+      "description": "Indicates a biological transformation from one entity or state into another.",
+      "domain": [
+        "molecule",
+        "biological_material",
+        "process_stage",
+        "cell_type"
+      ],
+      "range": [
+        "molecule",
+        "biological_material",
+        "process_stage",
+        "cell_type"
+      ]
+    },
+    {
+      "id": "rel.regulates",
+      "name": "Regulates",
+      "description": "Indicates that one biological entity or process influences the activity of another.",
+      "domain": [
+        "molecule",
+        "biological_material",
+        "structure",
+        "organelle",
+        "process",
+        "process_stage",
+        "cell_type",
+        "tissue_type",
+        "organ_type",
+        "organ_system"
+      ],
+      "range": [
+        "molecule",
+        "biological_material",
+        "structure",
+        "organelle",
+        "process",
+        "process_stage",
+        "cell_type",
+        "tissue_type",
+        "organ_type",
+        "organ_system"
+      ]
+    },
+    {
+      "id": "rel.transports",
+      "name": "Transports",
+      "description": "Indicates that a biological entity transports another entity or material.",
+      "domain": [
+        "structure",
+        "organelle",
+        "anatomical_structure",
+        "cell_type",
+        "tissue_type",
+        "organ_type",
+        "organ_system"
+      ],
+      "range": [
+        "molecule",
+        "biological_material",
+        "structure"
+      ]
+    }
+  ],
+  "facts": [
+    {
+      "id": "fact.cell_membrane_surrounds_cell",
+      "subject": "bio.cell_membrane",
+      "predicate": "rel.surrounds",
+      "object": "bio.cell",
+      "description": "The cell membrane forms the boundary surrounding a cell.",
+      "confidence": "verified",
+      "scope": "general"
+    },
+    {
+      "id": "fact.nucleus_contains_dna",
+      "subject": "bio.nucleus",
+      "predicate": "rel.contains",
+      "object": "bio.dna",
+      "description": "The nucleus of a typical eukaryotic cell contains most of its DNA.",
+      "confidence": "verified",
+      "scope": "general",
+      "qualifier": "Most eukaryotic cellular DNA is nuclear; exceptions and organellar DNA exist."
+    },
+    {
+      "id": "fact.ribosome_performs_protein_synthesis",
+      "subject": "bio.ribosome",
+      "predicate": "rel.participates_in",
+      "object": "bio.protein_synthesis",
+      "description": "Ribosomes are the structures where translation and protein synthesis occur.",
+      "confidence": "verified",
+      "scope": "general"
+    },
+    {
+      "id": "fact.chloroplast_performs_photosynthesis",
+      "subject": "bio.chloroplast",
+      "predicate": "rel.participates_in",
+      "object": "bio.photosynthesis",
+      "description": "Chloroplasts are the principal sites of photosynthesis in plants and many algae.",
+      "confidence": "verified",
+      "scope": "general"
+    },
+    {
+      "id": "fact.mitochondrion_participates_in_respiration",
+      "subject": "bio.mitochondrion",
+      "predicate": "rel.participates_in",
+      "object": "bio.cellular_respiration",
+      "description": "Mitochondria are major sites of aerobic cellular respiration in eukaryotic cells.",
+      "confidence": "verified",
+      "scope": "general",
+      "qualifier": "Some stages of cellular respiration occur outside mitochondria, and not all cells contain mitochondria."
+    }
+  ]
+}

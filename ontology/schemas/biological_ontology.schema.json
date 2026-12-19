@@ -1,1 +1,258 @@
-{}
+
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bio-diagram-ai.org/schemas/biological-ontology.schema.json",
+  "title": "Biological Ontology Schema",
+  "description": "Schema for the global biological ontology and compatible diagram-specific ontology files.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "metadata",
+    "entity_categories",
+    "entities",
+    "relation_types",
+    "facts"
+  ],
+  "properties": {
+    "metadata": {
+      "$ref": "#/$defs/metadata"
+    },
+    "entity_categories": {
+      "type": "array",
+      "description": "Allowed biological entity categories in this ontology.",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+      }
+    },
+    "entities": {
+      "type": "array",
+      "description": "Biological entity definitions.",
+      "items": {
+        "$ref": "#/$defs/entity"
+      }
+    },
+    "relation_types": {
+      "type": "array",
+      "description": "Reusable biological relationship definitions.",
+      "items": {
+        "$ref": "#/$defs/relation_type"
+      }
+    },
+    "facts": {
+      "type": "array",
+      "description": "Verified biological facts represented using entity and relationship IDs.",
+      "items": {
+        "$ref": "#/$defs/fact"
+      }
+    }
+  },
+  "$defs": {
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ontology_id",
+        "name",
+        "version",
+        "schema_version",
+        "description",
+        "scope",
+        "status",
+        "source_policy"
+      ],
+      "properties": {
+        "ontology_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "schema_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "initial",
+            "draft",
+            "reviewed",
+            "approved",
+            "deprecated"
+          ]
+        },
+        "source_policy": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "category",
+        "description",
+        "synonyms",
+        "properties"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "synonyms": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "properties": {
+          "type": "object",
+          "description": "Optional biological attributes represented as key-value data.",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "integer",
+              "boolean",
+              "null",
+              "array",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    "relation_type": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "description",
+        "domain",
+        "range"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^rel\\.[a-z][a-z0-9_]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "domain": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "range": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "subject",
+        "predicate",
+        "object",
+        "description",
+        "confidence",
+        "scope"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^fact\\.[a-z][a-z0-9_]*$"
+        },
+        "subject": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+        },
+        "predicate": {
+          "type": "string",
+          "pattern": "^rel\\.[a-z][a-z0-9_]*$"
+        },
+        "object": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "confidence": {
+          "type": "string",
+          "enum": [
+            "verified",
+            "review_required",
+            "provisional"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "general",
+            "category_specific",
+            "context_dependent"
+          ]
+        },
+        "qualifier": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
