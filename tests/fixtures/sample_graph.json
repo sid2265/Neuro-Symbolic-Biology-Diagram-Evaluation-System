@@ -1,1 +1,124 @@
-{}
+
+{
+  "metadata": {
+    "graph_id": "sample_graph_001",
+    "graph_type": "student_submission",
+    "diagram_type": "plant_cell",
+    "image_id": "BIO_001",
+    "version": "1.0",
+    "generated_by": "BioDiagramAI_perception_pipeline",
+    "status": "sample_fixture"
+  },
+  "image": {
+    "filename": "sample_student_diagram.jpg",
+    "width": 1280,
+    "height": 960
+  },
+  "nodes": [
+    {
+      "node_id": "det_001",
+      "entity_id": "cell",
+      "label": "Plant Cell",
+      "entity_type": "cell",
+      "bbox": [100, 100, 1100, 850],
+      "confidence": 0.96,
+      "properties": {}
+    },
+    {
+      "node_id": "det_002",
+      "entity_id": "cell_wall",
+      "label": "Cell Wall",
+      "entity_type": "structure",
+      "bbox": [120, 120, 1080, 830],
+      "confidence": 0.94,
+      "properties": {}
+    },
+    {
+      "node_id": "det_003",
+      "entity_id": "nucleus",
+      "label": "Nucleus",
+      "entity_type": "organelle",
+      "bbox": [400, 350, 570, 520],
+      "confidence": 0.91,
+      "properties": {}
+    },
+    {
+      "node_id": "det_004",
+      "entity_id": "chloroplast",
+      "label": "Chloroplast",
+      "entity_type": "organelle",
+      "bbox": [650, 250, 780, 340],
+      "confidence": 0.87,
+      "properties": {}
+    }
+  ],
+  "text_regions": [
+    {
+      "text_region_id": "ocr_001",
+      "text": "Cell Wall",
+      "bbox": [1120, 150, 1240, 190],
+      "confidence": 0.89
+    },
+    {
+      "text_region_id": "ocr_002",
+      "text": "Nucleus",
+      "bbox": [600, 410, 710, 450],
+      "confidence": 0.93
+    },
+    {
+      "text_region_id": "ocr_003",
+      "text": "Chloroplast",
+      "bbox": [800, 270, 960, 310],
+      "confidence": 0.88
+    }
+  ],
+  "edges": [
+    {
+      "edge_id": "edge_001",
+      "source": "det_001",
+      "target": "det_002",
+      "relation": "has_boundary",
+      "confidence": 0.82,
+      "evidence": "spatial_structure"
+    },
+    {
+      "edge_id": "edge_002",
+      "source": "det_001",
+      "target": "det_003",
+      "relation": "contains",
+      "confidence": 0.90,
+      "evidence": "spatial_containment"
+    },
+    {
+      "edge_id": "edge_003",
+      "source": "det_001",
+      "target": "det_004",
+      "relation": "contains",
+      "confidence": 0.86,
+      "evidence": "spatial_containment"
+    }
+  ],
+  "label_associations": [
+    {
+      "label_id": "ocr_001",
+      "text": "Cell Wall",
+      "target_node_id": "det_002",
+      "association_type": "points_to",
+      "confidence": 0.89
+    },
+    {
+      "label_id": "ocr_002",
+      "text": "Nucleus",
+      "target_node_id": "det_003",
+      "association_type": "points_to",
+      "confidence": 0.93
+    },
+    {
+      "label_id": "ocr_003",
+      "text": "Chloroplast",
+      "target_node_id": "det_004",
+      "association_type": "points_to",
+      "confidence": 0.88
+    }
+  ]
+}

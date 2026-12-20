@@ -1,1 +1,291 @@
-{}
+{
+  "metadata": {
+    "graph_id": "reference_graph_neuron_001",
+    "graph_type": "reference",
+    "diagram_type": "neuron",
+    "version": "1.0",
+    "description": "Reference scene graph for the structure of a neuron based on Figure 18.1 and Section 18.3",
+    "source": "textbook_verified_reference_kebo118_fig_18_1",
+    "ontology_version": "1.0",
+    "status": "draft",
+    "created_by": "BioDiagramAI"
+  },
+  "nodes": [
+    {
+      "node_id": "neuron_001",
+      "entity_id": "neuron",
+      "label": "Neuron",
+      "entity_type": "cell",
+      "properties": {}
+    },
+    {
+      "node_id": "cell_body_001",
+      "entity_id": "cell_body",
+      "label": "Cell body",
+      "entity_type": "major_part",
+      "properties": {}
+    },
+    {
+      "node_id": "nucleus_001",
+      "entity_id": "nucleus",
+      "label": "Nucleus",
+      "entity_type": "organelle",
+      "properties": {}
+    },
+    {
+      "node_id": "nissls_granules_001",
+      "entity_id": "nissls_granules",
+      "label": "Nissl's granules",
+      "entity_type": "cell_component",
+      "properties": {}
+    },
+    {
+      "node_id": "dendrite_001",
+      "entity_id": "dendrite",
+      "label": "Dendrites",
+      "entity_type": "major_part",
+      "properties": {}
+    },
+    {
+      "node_id": "axon_001",
+      "entity_id": "axon",
+      "label": "Axon",
+      "entity_type": "major_part",
+      "properties": {}
+    },
+    {
+      "node_id": "schwann_cell_001",
+      "entity_id": "schwann_cell",
+      "label": "Schwan cell",
+      "entity_type": "cell",
+      "properties": {}
+    },
+    {
+      "node_id": "myelin_sheath_001",
+      "entity_id": "myelin_sheath",
+      "label": "Myelin sheath",
+      "entity_type": "structure",
+      "properties": {}
+    },
+    {
+      "node_id": "node_of_ranvier_001",
+      "entity_id": "node_of_ranvier",
+      "label": "Node of Ranvier",
+      "entity_type": "structure",
+      "properties": {}
+    },
+    {
+      "node_id": "axon_terminal_001",
+      "entity_id": "axon_terminal",
+      "label": "Axon terminal",
+      "entity_type": "structure",
+      "properties": {}
+    },
+    {
+      "node_id": "synaptic_knob_001",
+      "entity_id": "synaptic_knob",
+      "label": "Synaptic knob",
+      "entity_type": "structure",
+      "properties": {}
+    }
+  ],
+  "edges": [
+    {
+      "edge_id": "edge_001",
+      "source": "neuron_001",
+      "target": "cell_body_001",
+      "relation": "composed_of",
+      "properties": {
+        "evidence": "textbook_section_18_3"
+      }
+    },
+    {
+      "edge_id": "edge_002",
+      "source": "neuron_001",
+      "target": "dendrite_001",
+      "relation": "composed_of",
+      "properties": {
+        "evidence": "textbook_section_18_3"
+      }
+    },
+    {
+      "edge_id": "edge_003",
+      "source": "neuron_001",
+      "target": "axon_001",
+      "relation": "composed_of",
+      "properties": {
+        "evidence": "textbook_section_18_3"
+      }
+    },
+    {
+      "edge_id": "edge_004",
+      "source": "cell_body_001",
+      "target": "nucleus_001",
+      "relation": "contains",
+      "properties": {
+        "evidence": "textbook_figure_18_1"
+      }
+    },
+    {
+      "edge_id": "edge_005",
+      "source": "cell_body_001",
+      "target": "nissls_granules_001",
+      "relation": "contains",
+      "properties": {
+        "evidence": "textbook_section_18_3"
+      }
+    },
+    {
+      "edge_id": "edge_006",
+      "source": "dendrite_001",
+      "target": "nissls_granules_001",
+      "relation": "contains",
+      "properties": {
+        "evidence": "textbook_section_18_3"
+      }
+    },
+    {
+      "edge_id": "edge_007",
+      "source": "dendrite_001",
+      "target": "cell_body_001",
+      "relation": "projects_from",
+      "properties": {
+        "evidence": "textbook_section_18_3"
+      }
+    },
+    {
+      "edge_id": "edge_008",
+      "source": "dendrite_001",
+      "target": "cell_body_001",
+      "relation": "transmits_impulse_towards",
+      "properties": {
+        "evidence": "textbook_section_18_3"
+      }
+    },
+    {
+      "edge_id": "edge_009",
+      "source": "axon_001",
+      "target": "cell_body_001",
+      "relation": "transmits_impulse_away_from",
+      "properties": {
+        "evidence": "textbook_section_18_3"
+      }
+    },
+    {
+      "edge_id": "edge_010",
+      "source": "schwann_cell_001",
+      "target": "axon_001",
+      "relation": "envelops",
+      "properties": {
+        "evidence": "textbook_section_18_3"
+      }
+    },
+    {
+      "edge_id": "edge_011",
+      "source": "schwann_cell_001",
+      "target": "myelin_sheath_001",
+      "relation": "forms",
+      "properties": {
+        "evidence": "textbook_section_18_3"
+      }
+    },
+    {
+      "edge_id": "edge_012",
+      "source": "myelin_sheath_001",
+      "target": "axon_001",
+      "relation": "envelops",
+      "properties": {
+        "evidence": "textbook_section_18_3"
+      }
+    },
+    {
+      "edge_id": "edge_013",
+      "source": "node_of_ranvier_001",
+      "target": "myelin_sheath_001",
+      "relation": "gap_between",
+      "properties": {
+        "evidence": "textbook_section_18_3"
+      }
+    },
+    {
+      "edge_id": "edge_014",
+      "source": "axon_001",
+      "target": "axon_terminal_001",
+      "relation": "connected_to",
+      "properties": {
+        "evidence": "textbook_figure_18_1"
+      }
+    },
+    {
+      "edge_id": "edge_015",
+      "source": "axon_terminal_001",
+      "target": "synaptic_knob_001",
+      "relation": "terminates_as",
+      "properties": {
+        "evidence": "textbook_section_18_3"
+      }
+    }
+  ],
+  "label_associations": [
+    {
+      "label": "Dendrites",
+      "target_node_id": "dendrite_001",
+      "association_type": "points_to",
+      "confidence": 1.0
+    },
+    {
+      "label": "Nissl's granules",
+      "target_node_id": "nissls_granules_001",
+      "association_type": "points_to",
+      "confidence": 1.0
+    },
+    {
+      "label": "Cell body",
+      "target_node_id": "cell_body_001",
+      "association_type": "points_to",
+      "confidence": 1.0
+    },
+    {
+      "label": "Nucleus",
+      "target_node_id": "nucleus_001",
+      "association_type": "points_to",
+      "confidence": 1.0
+    },
+    {
+      "label": "Schwan cell",
+      "target_node_id": "schwann_cell_001",
+      "association_type": "points_to",
+      "confidence": 1.0
+    },
+    {
+      "label": "Axon",
+      "target_node_id": "axon_001",
+      "association_type": "points_to",
+      "confidence": 1.0
+    },
+    {
+      "label": "Myelin sheath",
+      "target_node_id": "myelin_sheath_001",
+      "association_type": "points_to",
+      "confidence": 1.0
+    },
+    {
+      "label": "Node of Ranvier",
+      "target_node_id": "node_of_ranvier_001",
+      "association_type": "points_to",
+      "confidence": 1.0
+    },
+    {
+      "label": "Axon terminal",
+      "target_node_id": "axon_terminal_001",
+      "association_type": "points_to",
+      "confidence": 1.0
+    },
+    {
+      "label": "Synaptic knob",
+      "target_node_id": "synaptic_knob_001",
+      "association_type": "points_to",
+      "confidence": 1.0
+    }
+  ]
+}
