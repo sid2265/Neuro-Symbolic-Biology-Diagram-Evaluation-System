@@ -84,3 +84,135 @@ Machine learning identifies visual components, while biological ontology, symbol
 ## License
 
 License and third-party model or dataset usage terms will be documented before public release.
+
+# Git & GitHub Team Workflow
+
+Repository: https://github.com/sid2265/Neuro-Symbolic-Biology-Diagram-Evaluation-System
+
+## 1. First-Time Setup (Team Members)
+
+Clone the repository:
+
+```bash
+git clone https://github.com/sid2265/Neuro-Symbolic-Biology-Diagram-Evaluation-System.git
+cd Neuro-Symbolic-Biology-Diagram-Evaluation-System
+```
+
+Switch to your assigned branch:
+
+**Member 1**
+```bash
+git switch -c perception-dev --track origin/perception-dev
+```
+
+**Member 2**
+```bash
+git switch -c reasoning-dev --track origin/reasoning-dev
+```
+
+**Member 3**
+```bash
+git switch -c backend-dev --track origin/backend-dev
+```
+
+## 2. Daily Pull, Commit & Push Workflow
+
+Before starting work:
+
+```bash
+git pull
+```
+
+After making changes:
+
+```bash
+git status
+git add .
+git commit -m "Describe your changes"
+git push
+```
+
+## 3. Pull Latest Changes
+
+```bash
+git pull
+```
+
+Or explicitly specify your branch:
+
+```bash
+git pull origin your-branch
+```
+
+## 4. Push Changes
+
+```bash
+git add .
+git commit -m "Describe your changes"
+git push
+```
+
+Or explicitly specify your branch:
+
+```bash
+git push origin your-branch
+```
+
+## 5. Update Your Branch with Latest Main
+
+```bash
+git fetch origin
+git merge origin/main
+```
+
+## 6. Useful Git Commands
+
+Check current branch:
+```bash
+git branch --show-current
+```
+
+Check working status:
+```bash
+git status
+```
+
+View all branches:
+```bash
+git branch -a
+```
+
+View commit history:
+```bash
+git log --oneline
+```
+
+Switch branches:
+```bash
+git switch your-branch
+```
+
+Download latest remote branch information:
+```bash
+git fetch origin
+```
+
+## 7. Team Rules
+
+- Always work on your assigned development branch.
+- Pull before starting work.
+- Commit meaningful changes.
+- Test code before pushing.
+- Never push directly to `main`.
+- Merge into `main` through Pull Requests.
+- Never commit API keys, passwords, or large model weights.
+
+### Standard Daily Workflow
+
+```bash
+git pull
+# Make code changes
+git add .
+git commit -m "Describe your changes"
+git push
+```
