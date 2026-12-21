@@ -1,1 +1,25 @@
-# Model configuration placeholder.
+
+# BioDiagramAI object detector training configuration
+
+# Pretrained model used as the starting point for training
+model:
+  architecture: "yolov8n.pt"
+
+# CVAT YOLO export should eventually provide this file
+dataset:
+  yaml_path: "dataset/yolo/data.yaml"
+
+training:
+  epochs: 50
+  image_size: 640
+  batch_size: 8
+  workers: 4
+  patience: 10
+  seed: 42
+  device: null  # null = automatically select available device
+
+output:
+  project: "artifacts/training"
+  experiment_name: "biology_detector"
+  save_period: 10
+  exist_ok: true

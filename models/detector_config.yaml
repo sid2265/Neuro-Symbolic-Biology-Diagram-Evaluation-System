@@ -1,1 +1,18 @@
-# Detector configuration placeholder.
+
+# BioDiagramAI detector inference configuration
+
+model:
+  weights: "yolov8n.pt"
+
+inference:
+  confidence_threshold: 0.25
+  iou_threshold: 0.45
+  image_size: 640
+  device: null
+
+# null means class names will be loaded from the model itself
+class_names: null
+
+output:
+  save_annotated_image: true
+  directory: "artifacts/detections"
