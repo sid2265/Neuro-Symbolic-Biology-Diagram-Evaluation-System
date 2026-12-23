@@ -471,50 +471,93 @@ def adaptive_threshold(
 # 9. AUTOMATIC SKEW ESTIMATION & DESKEW
 # ---------------------------------------------------------
 
-def estimate_skew_angle(
-    binary_image: np.ndarray,
-    max_angle: float = 15.0,
-) -> float:
+
+def estimate_skew_angle(image: np.ndarray) -> float:
     """
-    Estimate dominant near-horizontal line angle (in degrees)
-    from a binary image (white background=255, dark strokes=0).
-    Returns 0.0 if no reliable lines are found.
+    Estimate image skew angle using probabilistic Hough transform.
+
+    Args:
+        image: Grayscale or binary image.
+
+    Returns:
+        Estimated skew angle in degrees.
+        Returns 0.0 if no reliable lines are detected.
     """
 
-    if binary_image is None or binary_image.size == 0:
-        raise ValueError("Input image is empty.")
+    if image is None or image.size == 0:
+        return 0.0
 
-    if len(binary_image.shape) != 2:
-        raise ValueError("Expected a grayscale binary image.")
+    # Convert to grayscale if the image is colored.
+    if image.ndim == 3:
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    else:
+        gray = image.copy()
 
-    inverted = cv2.bitwise_not(binary_image)
+    # Ensure uint8 image format.
+    if gray.dtype != np.uint8:
+        gray = cv2.normalize(
+            gray,
+            None,
+            0,
+            255,
+            cv2.NORM_MINMAX,
+        ).astype(np.uint8)
 
+    # Detect edges.
+    edges = cv2.Canny(
+        gray,
+        50,
+        150,
+        apertureSize=3,
+    )
+
+    # Detect line segments.
     lines = cv2.HoughLinesP(
-        inverted,
+        edges,
         rho=1,
         theta=np.pi / 180,
-        threshold=100,
-        minLineLength=max(50, binary_image.shape[1] // 4),
-        maxLineGap=20,
+        threshold=80,
+        minLineLength=max(30, gray.shape[1] // 10),
+        maxLineGap=10,
     )
 
     if lines is None:
         return 0.0
 
+    # Safely reshape line coordinates to (N, 4).
+    lines = np.asarray(lines)
+
+    if lines.size == 0 or lines.size % 4 != 0:
+        return 0.0
+
+    lines = lines.reshape(-1, 4)
+
     angles = []
-    for x1, y1, x2, y2 in lines[:, 0]:
+
+    for line in lines:
+        x1, y1, x2, y2 = map(float, line)
+
         dx = x2 - x1
         dy = y2 - y1
-        if dx == 0:
+
+        # Ignore vertical or very short lines.
+        if abs(dx) < 1:
             continue
+
         angle = np.degrees(np.arctan2(dy, dx))
-        if -max_angle <= angle <= max_angle:
+
+        # Keep angles close to horizontal.
+        if -45.0 <= angle <= 45.0:
             angles.append(angle)
 
     if not angles:
         return 0.0
 
-    return float(np.median(angles))
+    # Median is robust to outlier lines.
+    skew_angle = float(np.median(angles))
+
+    return skew_angle
+
 
 
 def deskew_image(
