@@ -3,6 +3,7 @@ name = "neuro-symbolic-biology-diagram-evaluation-system"
 version = "0.1.0"
 description = "Neuro-symbolic AI system for explainable evaluation of student-drawn biological diagrams"
 requires-python = ">=3.10"
+dependencies = ["numpy", "opencv-python-headless", "pydantic"]
 
 [tool.black]
 line-length = 88

@@ -1,5 +1,5 @@
 # Core image processing
-opencv-python
+opencv-python-headless
 Pillow
 numpy
 
