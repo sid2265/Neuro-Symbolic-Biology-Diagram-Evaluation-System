@@ -45,6 +45,9 @@ def build_scene_graph(
     if len(node_ids) != len(nodes):
         raise ValueError("Duplicate node IDs found in detections.")
 
+    # Track edge IDs to ensure uniqueness.
+    edge_ids = set()
+
     # Convert explicitly supplied relationships into edges.
     for index, relationship in enumerate(
         relationships or [], start=1
@@ -52,6 +55,12 @@ def build_scene_graph(
         edge_data = dict(relationship)
 
         edge_data.setdefault("edge_id", f"edge_{index}")
+        if edge_data["edge_id"] in edge_ids:
+            raise ValueError(
+                f"Duplicate edge ID found: {edge_data['edge_id']}"
+            )
+
+        edge_ids.add(edge_data["edge_id"])
 
         source_id = edge_data["source_node_id"]
         target_id = edge_data["target_node_id"]
@@ -68,11 +77,21 @@ def build_scene_graph(
 
         edges.append(SceneGraphEdge(**edge_data))
 
+    # Track label IDs to ensure uniqueness.
+    label_ids = set()
+
     # Convert separately supplied recognized labels.
     for index, label in enumerate(labels or [], start=1):
         label_data = dict(label)
 
         label_data.setdefault("label_id", f"label_{index}")
+
+        if label_data["label_id"] in label_ids:
+            raise ValueError(
+                f"Duplicate label ID found: {label_data['label_id']}"
+            )
+
+        label_ids.add(label_data["label_id"])
 
         graph_labels.append(SceneGraphLabel(**label_data))
 

@@ -75,10 +75,34 @@ def attach_labels_to_nodes(
             nearest_distance = float("inf")
 
             for node in scene_graph.nodes:
-                distance = hypot(
-                    label.x - node.x,
-                    label.y - node.y,
-                )
+                # Calculate distance from the label to the node's bounding box.
+                if (
+                    node.width is not None
+                    and node.height is not None
+                    and node.width > 0
+                    and node.height > 0
+                ):
+                    half_width = node.width / 2
+                    half_height = node.height / 2
+
+                    dx = max(
+                        abs(label.x - node.x) - half_width,
+                        0,
+                    )
+
+                    dy = max(
+                        abs(label.y - node.y) - half_height,
+                        0,
+                    )
+
+                    distance = hypot(dx, dy)
+
+                else:
+                    # Fall back to centre-to-centre distance.
+                    distance = hypot(
+                        label.x - node.x,
+                        label.y - node.y,
+                    )
 
                 if distance < nearest_distance:
                     nearest_distance = distance
