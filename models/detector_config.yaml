@@ -1,16 +1,25 @@
-
 # BioDiagramAI detector inference configuration
 
 model:
+  # Replace this with trained weights after training.
   weights: "yolov8n.pt"
 
 inference:
-  confidence_threshold: 0.25
+  # Lower threshold for experimentation with weaker detections.
+  confidence_threshold: 0.15
+
   iou_threshold: 0.45
+
+  # Test 640 first, then experiment with 960 if memory permits.
   image_size: 640
+
+  max_detections: 300
+
+  # null = automatic device selection
   device: null
 
-# null means class names will be loaded from the model itself
+# null = class names loaded from the model weights
+# Custom names must match the trained class IDs.
 class_names: null
 
 output:

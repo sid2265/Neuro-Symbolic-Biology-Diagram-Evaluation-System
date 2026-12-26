@@ -1,23 +1,23 @@
+
 """
-Image preprocessing utilities for BioDiagramAI.
+BioDiagramAI image preprocessing utilities.
 
 Prepares student-submitted biology diagrams for:
 - Object detection
 - OCR
 - Scene graph construction
 
-Available operations:
-1. Load and validate image
+Features:
+1. Image loading and validation
 2. Optional perspective correction
-3. Manual rotation correction
-4. Resize while preserving aspect ratio
-5. Denoising
-6. Optional intensity normalization
-7. Local contrast enhancement
+3. Rotation correction with expanded canvas
+4. Aspect-ratio-preserving resizing
+5. Color and grayscale denoising
+6. Intensity normalization
+7. CLAHE contrast enhancement
 8. Adaptive thresholding for OCR
-9. Automatic skew estimation (deskew)
-10. Optional notebook ruled-line suppression (with auto-deskew)
-11. Transform metadata tracking for bounding-box mapping
+9. Optional notebook-line suppression
+10. Basic preprocessing metadata
 
 Original images are never overwritten.
 
@@ -27,10 +27,10 @@ Run:
 With perspective correction:
     python src/biodiagram/perception/preprocessing.py input.jpg --perspective
 
-With OCR output:
+With OCR:
     python src/biodiagram/perception/preprocessing.py input.jpg --ocr
 
-With OCR + line suppression:
+With OCR and notebook-line suppression:
     python src/biodiagram/perception/preprocessing.py input.jpg --ocr --suppress-lines
 
 Import:
@@ -60,16 +60,16 @@ SUPPORTED_EXTENSIONS = {
 
 
 # ---------------------------------------------------------
-# METADATA CONTAINER
+# METADATA
 # ---------------------------------------------------------
 
 @dataclass
 class PreprocessResult:
-    """Stores a preprocessed image along with its coordinate transform metadata."""
+    """Image and basic preprocessing metadata."""
 
     image: np.ndarray
-    original_shape: tuple[int, int]   # (height, width)
-    processed_shape: tuple[int, int]  # (height, width)
+    original_shape: tuple
+    processed_shape: tuple
     scale_x: float
     scale_y: float
     rotation_angle: float = 0.0
@@ -85,15 +85,24 @@ def load_image(image_path: str | Path) -> np.ndarray:
     path = Path(image_path)
 
     if not path.exists():
-        raise FileNotFoundError(f"Image not found: {path}")
+        raise FileNotFoundError(
+            f"Image not found: {path}"
+        )
 
     if path.suffix.lower() not in SUPPORTED_EXTENSIONS:
-        raise ValueError(f"Unsupported image extension: {path.suffix}")
+        raise ValueError(
+            f"Unsupported image extension: {path.suffix}"
+        )
 
-    image = cv2.imread(str(path), cv2.IMREAD_COLOR)
+    image = cv2.imread(
+        str(path),
+        cv2.IMREAD_COLOR,
+    )
 
     if image is None or image.size == 0:
-        raise ValueError(f"Could not read image: {path}")
+        raise ValueError(
+            f"Unable to load image: {path}"
+        )
 
     return image
 
@@ -104,16 +113,25 @@ def load_image(image_path: str | Path) -> np.ndarray:
 
 def order_points(points: np.ndarray) -> np.ndarray:
     """
-    Order four corner points as:
+    Order four points as:
     top-left, top-right, bottom-right, bottom-left.
     """
 
-    points = np.asarray(points, dtype=np.float32)
+    points = np.asarray(
+        points,
+        dtype=np.float32,
+    ).reshape(4, 2)
 
-    ordered = np.zeros((4, 2), dtype=np.float32)
+    ordered = np.zeros(
+        (4, 2),
+        dtype=np.float32,
+    )
 
     sums = points.sum(axis=1)
-    differences = np.diff(points, axis=1).flatten()
+
+    differences = (
+        points[:, 1] - points[:, 0]
+    )
 
     ordered[0] = points[np.argmin(sums)]
     ordered[2] = points[np.argmax(sums)]
@@ -129,25 +147,59 @@ def perspective_correct(
     min_area_ratio: float = 0.40,
 ) -> np.ndarray:
     """
-    Attempt to flatten a photographed page.
+    Detect a large four-corner page boundary and rectify it.
 
-    Detects a large four-corner contour and applies a
-    perspective transform.
+    Uses OpenCV contour detection and perspective warping.
 
-    If a reliable page boundary cannot be detected,
+    If a reliable quadrilateral is not detected,
     the original image is returned unchanged.
+
+    Important:
+    This is intended for images where the page boundary
+    is visible. It may not work on tightly cropped diagrams
+    or pages with unclear boundaries.
     """
 
     if image is None or image.size == 0:
-        raise ValueError("Input image is empty.")
+        raise ValueError(
+            "Input image is empty."
+        )
+
+    if not 0 < min_area_ratio <= 1:
+        raise ValueError(
+            "min_area_ratio must be between 0 and 1."
+        )
 
     height, width = image.shape[:2]
 
-    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    gray = cv2.cvtColor(
+        image,
+        cv2.COLOR_BGR2GRAY,
+    )
 
-    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+    blurred = cv2.GaussianBlur(
+        gray,
+        (5, 5),
+        0,
+    )
 
-    edges = cv2.Canny(blurred, 40, 120)
+    edges = cv2.Canny(
+        blurred,
+        40,
+        120,
+    )
+
+    # Connect nearby page boundary edges.
+    kernel = cv2.getStructuringElement(
+        cv2.MORPH_RECT,
+        (5, 5),
+    )
+
+    edges = cv2.morphologyEx(
+        edges,
+        cv2.MORPH_CLOSE,
+        kernel,
+    )
 
     contours, _ = cv2.findContours(
         edges,
@@ -157,22 +209,26 @@ def perspective_correct(
 
     image_area = height * width
 
+    page_corners = None
+
+    # Examine the largest contours first.
     contours = sorted(
         contours,
         key=cv2.contourArea,
         reverse=True,
     )
 
-    page_corners = None
-
-    for contour in contours[:10]:
+    for contour in contours[:15]:
 
         area = cv2.contourArea(contour)
 
         if area < image_area * min_area_ratio:
             continue
 
-        perimeter = cv2.arcLength(contour, True)
+        perimeter = cv2.arcLength(
+            contour,
+            True,
+        )
 
         approximation = cv2.approxPolyDP(
             contour,
@@ -181,24 +237,46 @@ def perspective_correct(
         )
 
         if len(approximation) == 4:
-            page_corners = approximation.reshape(4, 2)
+            page_corners = approximation.reshape(
+                4,
+                2,
+            )
             break
 
+    # Fallback: no reliable page detected.
     if page_corners is None:
         return image.copy()
 
     corners = order_points(page_corners)
 
-    top_left, top_right, bottom_right, bottom_left = corners
+    top_left = corners[0]
+    top_right = corners[1]
+    bottom_right = corners[2]
+    bottom_left = corners[3]
 
-    width_top = np.linalg.norm(top_right - top_left)
-    width_bottom = np.linalg.norm(bottom_right - bottom_left)
+    width_top = np.linalg.norm(
+        top_right - top_left
+    )
 
-    height_left = np.linalg.norm(bottom_left - top_left)
-    height_right = np.linalg.norm(bottom_right - top_right)
+    width_bottom = np.linalg.norm(
+        bottom_right - bottom_left
+    )
 
-    output_width = int(max(width_top, width_bottom))
-    output_height = int(max(height_left, height_right))
+    height_left = np.linalg.norm(
+        bottom_left - top_left
+    )
+
+    height_right = np.linalg.norm(
+        bottom_right - top_right
+    )
+
+    output_width = int(
+        max(width_top, width_bottom)
+    )
+
+    output_height = int(
+        max(height_left, height_right)
+    )
 
     if output_width < 100 or output_height < 100:
         return image.copy()
@@ -238,21 +316,31 @@ def correct_rotation(
     image: np.ndarray,
     angle: float = 0.0,
 ) -> np.ndarray:
-    """Rotate image by a specified angle (counter-clockwise in degrees)."""
+    """
+    Rotate image by angle in degrees.
+
+    Expands the output canvas so image content is not
+    cropped during rotation.
+    """
 
     if image is None or image.size == 0:
-        raise ValueError("Input image is empty.")
+        raise ValueError(
+            "Input image is empty."
+        )
 
     if angle == 0:
         return image.copy()
 
     height, width = image.shape[:2]
 
-    center = (width / 2.0, height / 2.0)
+    center = (
+        width / 2.0,
+        height / 2.0,
+    )
 
     matrix = cv2.getRotationMatrix2D(
         center,
-        angle,
+        float(angle),
         1.0,
     )
 
@@ -267,10 +355,13 @@ def correct_rotation(
         height * cos_value + width * sin_value
     )
 
-    matrix[0, 2] += new_width / 2.0 - center[0]
-    matrix[1, 2] += new_height / 2.0 - center[1]
+    matrix[0, 2] += (
+        new_width / 2.0 - center[0]
+    )
 
-    border_value = 255 if len(image.shape) == 2 else (255, 255, 255)
+    matrix[1, 2] += (
+        new_height / 2.0 - center[1]
+    )
 
     rotated = cv2.warpAffine(
         image,
@@ -278,7 +369,7 @@ def correct_rotation(
         (new_width, new_height),
         flags=cv2.INTER_CUBIC,
         borderMode=cv2.BORDER_CONSTANT,
-        borderValue=border_value,
+        borderValue=(255, 255, 255),
     )
 
     return rotated
@@ -292,41 +383,44 @@ def resize_image(
     image: np.ndarray,
     max_width: int = 1280,
     max_height: int = 1280,
-    allow_upscale: bool = False,
 ) -> np.ndarray:
     """Resize while preserving aspect ratio."""
 
     if image is None or image.size == 0:
-        raise ValueError("Input image is empty.")
+        raise ValueError(
+            "Input image is empty."
+        )
 
     if max_width <= 0 or max_height <= 0:
-        raise ValueError("Dimensions must be positive.")
+        raise ValueError(
+            "Maximum dimensions must be positive."
+        )
 
     height, width = image.shape[:2]
 
     scale = min(
         max_width / width,
         max_height / height,
+        1.0,
     )
 
-    if not allow_upscale:
-        scale = min(scale, 1.0)
-
-    if scale == 1.0:
+    if scale >= 1.0:
         return image.copy()
 
-    new_width = max(1, int(round(width * scale)))
-    new_height = max(1, int(round(height * scale)))
+    new_width = max(
+        1,
+        int(round(width * scale)),
+    )
 
-    interpolation = (
-        cv2.INTER_AREA if scale < 1.0
-        else cv2.INTER_CUBIC
+    new_height = max(
+        1,
+        int(round(height * scale)),
     )
 
     return cv2.resize(
         image,
         (new_width, new_height),
-        interpolation=interpolation,
+        interpolation=cv2.INTER_AREA,
     )
 
 
@@ -338,13 +432,17 @@ def denoise_image(
     image: np.ndarray,
     strength: int = 5,
 ) -> np.ndarray:
-    """Reduce noise while preserving edges."""
+    """Reduce color noise while preserving edges."""
 
     if image is None or image.size == 0:
-        raise ValueError("Input image is empty.")
+        raise ValueError(
+            "Input image is empty."
+        )
 
     if strength < 0:
-        raise ValueError("Strength cannot be negative.")
+        raise ValueError(
+            "Denoising strength cannot be negative."
+        )
 
     if strength == 0:
         return image.copy()
@@ -360,27 +458,29 @@ def denoise_image(
 
 
 # ---------------------------------------------------------
-# 6. INTENSITY NORMALIZATION
+# 6. NORMALIZATION
 # ---------------------------------------------------------
 
-def normalize_image(image: np.ndarray) -> np.ndarray:
-    """Normalize intensity values to the 0-255 range."""
+def normalize_image(
+    image: np.ndarray,
+) -> np.ndarray:
+    """Normalize image intensity to 0-255."""
 
-    dst = np.empty_like(image)
+    result = np.empty_like(image)
 
     cv2.normalize(
         image,
-        dst,
+        result,
         alpha=0,
         beta=255,
         norm_type=cv2.NORM_MINMAX,
     )
 
-    return dst
+    return result
 
 
 # ---------------------------------------------------------
-# 7. LOCAL CONTRAST ENHANCEMENT
+# 7. CONTRAST ENHANCEMENT
 # ---------------------------------------------------------
 
 def enhance_contrast(
@@ -391,18 +491,22 @@ def enhance_contrast(
     """Apply CLAHE to the lightness channel."""
 
     if image is None or image.size == 0:
-        raise ValueError("Input image is empty.")
+        raise ValueError(
+            "Input image is empty."
+        )
 
     if clip_limit <= 0:
-        raise ValueError("clip_limit must be positive.")
+        raise ValueError(
+            "clip_limit must be positive."
+        )
 
-    lab_image = cv2.cvtColor(
+    lab = cv2.cvtColor(
         image,
         cv2.COLOR_BGR2LAB,
     )
 
-    lightness, channel_a, channel_b = cv2.split(
-        lab_image
+    l_channel, a_channel, b_channel = cv2.split(
+        lab
     )
 
     clahe = cv2.createCLAHE(
@@ -410,14 +514,16 @@ def enhance_contrast(
         tileGridSize=tile_grid_size,
     )
 
-    enhanced_lightness = clahe.apply(lightness)
+    enhanced_l = clahe.apply(
+        l_channel
+    )
 
     enhanced_lab = cv2.merge(
-        [
-            enhanced_lightness,
-            channel_a,
-            channel_b,
-        ]
+        (
+            enhanced_l,
+            a_channel,
+            b_channel,
+        )
     )
 
     return cv2.cvtColor(
@@ -427,7 +533,7 @@ def enhance_contrast(
 
 
 # ---------------------------------------------------------
-# 8. ADAPTIVE THRESHOLDING FOR OCR
+# 8. ADAPTIVE THRESHOLDING
 # ---------------------------------------------------------
 
 def adaptive_threshold(
@@ -435,27 +541,24 @@ def adaptive_threshold(
     block_size: int = 31,
     constant: int = 10,
 ) -> np.ndarray:
-    """
-    Convert image into a black-and-white OCR image.
-
-    Adaptive thresholding handles uneven lighting better
-    than one global threshold.
-
-    Returns a grayscale image.
-    """
+    """Convert BGR image into a binary OCR image."""
 
     if image is None or image.size == 0:
-        raise ValueError("Input image is empty.")
+        raise ValueError(
+            "Input image is empty."
+        )
 
     if block_size <= 1 or block_size % 2 == 0:
-        raise ValueError("block_size must be odd and greater than 1.")
+        raise ValueError(
+            "block_size must be odd and greater than 1."
+        )
 
     gray = cv2.cvtColor(
         image,
         cv2.COLOR_BGR2GRAY,
     )
 
-    thresholded = cv2.adaptiveThreshold(
+    return cv2.adaptiveThreshold(
         gray,
         255,
         cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
@@ -464,180 +567,81 @@ def adaptive_threshold(
         constant,
     )
 
-    return thresholded
-
 
 # ---------------------------------------------------------
-# 9. AUTOMATIC SKEW ESTIMATION & DESKEW
-# ---------------------------------------------------------
-
-
-def estimate_skew_angle(image: np.ndarray) -> float:
-    """
-    Estimate image skew angle using probabilistic Hough transform.
-
-    Args:
-        image: Grayscale or binary image.
-
-    Returns:
-        Estimated skew angle in degrees.
-        Returns 0.0 if no reliable lines are detected.
-    """
-
-    if image is None or image.size == 0:
-        return 0.0
-
-    # Convert to grayscale if the image is colored.
-    if image.ndim == 3:
-        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    else:
-        gray = image.copy()
-
-    # Ensure uint8 image format.
-    if gray.dtype != np.uint8:
-        gray = cv2.normalize(
-            gray,
-            None,
-            0,
-            255,
-            cv2.NORM_MINMAX,
-        ).astype(np.uint8)
-
-    # Detect edges.
-    edges = cv2.Canny(
-        gray,
-        50,
-        150,
-        apertureSize=3,
-    )
-
-    # Detect line segments.
-    lines = cv2.HoughLinesP(
-        edges,
-        rho=1,
-        theta=np.pi / 180,
-        threshold=80,
-        minLineLength=max(30, gray.shape[1] // 10),
-        maxLineGap=10,
-    )
-
-    if lines is None:
-        return 0.0
-
-    # Safely reshape line coordinates to (N, 4).
-    lines = np.asarray(lines)
-
-    if lines.size == 0 or lines.size % 4 != 0:
-        return 0.0
-
-    lines = lines.reshape(-1, 4)
-
-    angles = []
-
-    for line in lines:
-        x1, y1, x2, y2 = map(float, line)
-
-        dx = x2 - x1
-        dy = y2 - y1
-
-        # Ignore vertical or very short lines.
-        if abs(dx) < 1:
-            continue
-
-        angle = np.degrees(np.arctan2(dy, dx))
-
-        # Keep angles close to horizontal.
-        if -45.0 <= angle <= 45.0:
-            angles.append(angle)
-
-    if not angles:
-        return 0.0
-
-    # Median is robust to outlier lines.
-    skew_angle = float(np.median(angles))
-
-    return skew_angle
-
-
-
-def deskew_image(
-    image: np.ndarray,
-    angle: float,
-) -> np.ndarray:
-    """Rotate image to cancel a detected skew angle."""
-
-    if abs(angle) < 0.1:
-        return image.copy()
-
-    return correct_rotation(image, angle=-angle)
-
-
-# ---------------------------------------------------------
-# 10. OPTIONAL NOTEBOOK RULED-LINE SUPPRESSION
+# 9. NOTEBOOK LINE SUPPRESSION
 # ---------------------------------------------------------
 
 def suppress_horizontal_lines(
     image: np.ndarray,
     line_scale: int = 25,
     kernel_thickness: int = 2,
-    auto_deskew: bool = True,
 ) -> np.ndarray:
     """
-    Reduce horizontal notebook lines in a thresholded image.
+    Suppress horizontal lines from a binary OCR image.
 
-    Input should be a binary grayscale image:
-        White background = 255
-        Dark strokes = 0
+    Input:
+        Grayscale binary image.
+        White background = 255.
+        Dark strokes = 0.
 
-    Caution:
-        Horizontal biological structures can also be removed.
-        Use this only as an optional OCR experiment.
+    Warning:
+        Thin diagram structures or arrows may also be removed.
     """
 
     if image is None or image.size == 0:
-        raise ValueError("Input image is empty.")
+        raise ValueError(
+            "Input image is empty."
+        )
 
-    if len(image.shape) != 2:
-        raise ValueError("Expected a grayscale image.")
+    if image.ndim != 2:
+        raise ValueError(
+            "Expected a grayscale image."
+        )
 
     if line_scale < 1:
-        raise ValueError("line_scale must be positive.")
+        raise ValueError(
+            "line_scale must be positive."
+        )
 
-    working = image.copy()
+    inverted = cv2.bitwise_not(
+        image
+    )
 
-    if auto_deskew:
-        skew_angle = estimate_skew_angle(working)
-        if abs(skew_angle) >= 0.1:
-            working = deskew_image(working, skew_angle)
+    height, width = image.shape
 
-    inverted = cv2.bitwise_not(working)
-
-    _, width = working.shape
+    kernel_width = max(
+        1,
+        width // line_scale,
+    )
 
     horizontal_kernel = cv2.getStructuringElement(
         cv2.MORPH_RECT,
-        (max(1, width // line_scale), max(1, kernel_thickness)),
+        (
+            kernel_width,
+            max(1, kernel_thickness),
+        ),
     )
 
-    horizontal_lines = cv2.morphologyEx(
+    lines = cv2.morphologyEx(
         inverted,
         cv2.MORPH_OPEN,
         horizontal_kernel,
         iterations=1,
     )
 
-    without_lines = cv2.subtract(
+    cleaned = cv2.subtract(
         inverted,
-        horizontal_lines,
+        lines,
     )
 
-    result = cv2.bitwise_not(without_lines)
-
-    return result
+    return cv2.bitwise_not(
+        cleaned
+    )
 
 
 # ---------------------------------------------------------
-# 11. STANDARD PREPROCESSING PIPELINE
+# 10. STANDARD PREPROCESSING PIPELINE
 # ---------------------------------------------------------
 
 def preprocess_image(
@@ -652,21 +656,28 @@ def preprocess_image(
     apply_contrast_enhancement: bool = True,
 ) -> np.ndarray:
     """
-    Standard image preprocessing.
+    Apply standard image preprocessing.
 
-    Output remains a color BGR image, suitable for
-    detector input or later processing.
+    Returns a color BGR image.
+
+    Perspective correction is optional because it can
+    change geometry and original-image coordinates.
     """
 
-    image = load_image(image_path)
+    image = load_image(
+        image_path
+    )
 
     if apply_perspective:
-        image = perspective_correct(image)
+        image = perspective_correct(
+            image
+        )
 
-    image = correct_rotation(
-        image,
-        angle=rotation_angle,
-    )
+    if rotation_angle:
+        image = correct_rotation(
+            image,
+            angle=rotation_angle,
+        )
 
     image = resize_image(
         image,
@@ -675,31 +686,47 @@ def preprocess_image(
     )
 
     if apply_denoising:
-        image = denoise_image(image)
+        image = denoise_image(
+            image
+        )
 
     if apply_normalization:
-        image = normalize_image(image)
+        image = normalize_image(
+            image
+        )
 
     if apply_contrast_enhancement:
-        image = enhance_contrast(image)
+        image = enhance_contrast(
+            image
+        )
 
     if output_path is not None:
-        output = Path(output_path)
-        output.parent.mkdir(
+
+        destination = Path(
+            output_path
+        )
+
+        destination.parent.mkdir(
             parents=True,
             exist_ok=True,
         )
 
         success = cv2.imwrite(
-            str(output),
+            str(destination),
             image,
         )
 
         if not success:
-            raise IOError(f"Could not save image: {output}")
+            raise IOError(
+                f"Could not save image: {destination}"
+            )
 
     return image
 
+
+# ---------------------------------------------------------
+# 11. PREPROCESSING WITH METADATA
+# ---------------------------------------------------------
 
 def preprocess_with_metadata(
     image_path: str | Path,
@@ -712,43 +739,68 @@ def preprocess_with_metadata(
     apply_contrast_enhancement: bool = True,
 ) -> PreprocessResult:
     """
-    Run standard preprocessing and return both the image and
-    scale/rotation metadata so bounding boxes can be mapped back.
+    Run preprocessing and return basic shape and scale metadata.
+
+    Note:
+        scale_x and scale_y describe overall dimension changes.
+        They are not sufficient for reversing perspective or
+        arbitrary rotation transformations on bounding boxes.
     """
 
-    original = load_image(image_path)
-    original_h, original_w = original.shape[:2]
+    original = load_image(
+        image_path
+    )
 
-    image = original
+    original_height, original_width = original.shape[:2]
+
+    image = original.copy()
+
     if apply_perspective:
-        image = perspective_correct(image)
+        image = perspective_correct(
+            image
+        )
 
-    image = correct_rotation(image, angle=rotation_angle)
-    image = resize_image(image, max_width=max_width, max_height=max_height)
+    if rotation_angle:
+        image = correct_rotation(
+            image,
+            angle=rotation_angle,
+        )
+
+    image = resize_image(
+        image,
+        max_width=max_width,
+        max_height=max_height,
+    )
 
     if apply_denoising:
-        image = denoise_image(image)
+        image = denoise_image(
+            image
+        )
 
     if apply_normalization:
-        image = normalize_image(image)
+        image = normalize_image(
+            image
+        )
 
     if apply_contrast_enhancement:
-        image = enhance_contrast(image)
+        image = enhance_contrast(
+            image
+        )
 
-    processed_h, processed_w = image.shape[:2]
+    processed_height, processed_width = image.shape[:2]
 
     return PreprocessResult(
         image=image,
-        original_shape=(original_h, original_w),
-        processed_shape=(processed_h, processed_w),
-        scale_x=processed_w / original_w,
-        scale_y=processed_h / original_h,
-        rotation_angle=rotation_angle,
+        original_shape=original.shape,
+        processed_shape=image.shape,
+        scale_x=processed_width / original_width,
+        scale_y=processed_height / original_height,
+        rotation_angle=float(rotation_angle),
     )
 
 
 # ---------------------------------------------------------
-# 12. OCR-SPECIFIC PREPROCESSING
+# 12. OCR PREPROCESSING
 # ---------------------------------------------------------
 
 def preprocess_for_ocr(
@@ -760,52 +812,83 @@ def preprocess_for_ocr(
     constant: int = 10,
 ) -> np.ndarray:
     """
-    Create a separate black-and-white OCR image.
+    Prepare an image for OCR.
 
-    This output is not intended to replace the original
-    image for biological object detection.
+    Produces a separate grayscale binary image.
+    Does not overwrite the original image.
     """
 
-    image = load_image(image_path)
+    image = load_image(
+        image_path
+    )
 
     if apply_perspective:
-        image = perspective_correct(image)
+        image = perspective_correct(
+            image
+        )
 
-    image = resize_image(image)
-
-    image = denoise_image(
+    image = resize_image(
         image,
-        strength=3,
+        max_width=1600,
+        max_height=1600,
     )
 
-    image = enhance_contrast(
+    gray = cv2.cvtColor(
         image,
-        clip_limit=2.0,
+        cv2.COLOR_BGR2GRAY,
     )
 
-    result = adaptive_threshold(
-        image,
-        block_size=block_size,
-        constant=constant,
+    gray = cv2.fastNlMeansDenoising(
+        gray,
+        None,
+        h=7,
+        templateWindowSize=7,
+        searchWindowSize=21,
+    )
+
+    clahe = cv2.createCLAHE(
+        clipLimit=2.0,
+        tileGridSize=(8, 8),
+    )
+
+    gray = clahe.apply(
+        gray
+    )
+
+    result = cv2.adaptiveThreshold(
+        gray,
+        255,
+        cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+        cv2.THRESH_BINARY,
+        block_size,
+        constant,
     )
 
     if suppress_lines:
-        result = suppress_horizontal_lines(result)
+        result = suppress_horizontal_lines(
+            result
+        )
 
     if output_path is not None:
-        output = Path(output_path)
-        output.parent.mkdir(
+
+        destination = Path(
+            output_path
+        )
+
+        destination.parent.mkdir(
             parents=True,
             exist_ok=True,
         )
 
         success = cv2.imwrite(
-            str(output),
+            str(destination),
             result,
         )
 
         if not success:
-            raise IOError(f"Could not save OCR image: {output}")
+            raise IOError(
+                f"Could not save OCR image: {destination}"
+            )
 
     return result
 
@@ -815,45 +898,45 @@ def preprocess_for_ocr(
 # ---------------------------------------------------------
 
 def main() -> None:
+    """Command-line interface for preprocessing."""
 
     parser = argparse.ArgumentParser(
-        description="Preprocess a biology diagram."
+        description="BioDiagramAI image preprocessing"
     )
 
     parser.add_argument(
-        "input",
-        type=str,
-        help="Input image path.",
+        "image",
+        help="Input image path",
     )
 
     parser.add_argument(
         "--output",
-        type=str,
         default="artifacts/preprocessed/processed.png",
+    )
+
+    parser.add_argument(
+        "--ocr",
+        action="store_true",
+        help="Generate binary OCR image",
+    )
+
+    parser.add_argument(
+        "--perspective",
+        action="store_true",
+        help="Attempt automatic page perspective correction",
+    )
+
+    parser.add_argument(
+        "--suppress-lines",
+        action="store_true",
+        help="Suppress notebook lines in OCR output",
     )
 
     parser.add_argument(
         "--rotation",
         type=float,
         default=0.0,
-    )
-
-    parser.add_argument(
-        "--perspective",
-        action="store_true",
-        help="Attempt automatic page perspective correction.",
-    )
-
-    parser.add_argument(
-        "--ocr",
-        action="store_true",
-        help="Generate a black-and-white OCR image.",
-    )
-
-    parser.add_argument(
-        "--suppress-lines",
-        action="store_true",
-        help="Apply optional notebook-line suppression for OCR.",
+        help="Rotation angle in degrees",
     )
 
     parser.add_argument(
@@ -866,12 +949,17 @@ def main() -> None:
         action="store_true",
     )
 
+    parser.add_argument(
+        "--normalize",
+        action="store_true",
+    )
+
     args = parser.parse_args()
 
     if args.ocr:
 
-        processed = preprocess_for_ocr(
-            image_path=args.input,
+        result = preprocess_for_ocr(
+            image_path=args.image,
             output_path=args.output,
             apply_perspective=args.perspective,
             suppress_lines=args.suppress_lines,
@@ -879,21 +967,21 @@ def main() -> None:
 
     else:
 
-        processed = preprocess_image(
-            image_path=args.input,
+        result = preprocess_image(
+            image_path=args.image,
             output_path=args.output,
             rotation_angle=args.rotation,
             apply_perspective=args.perspective,
             apply_denoising=not args.disable_denoising,
+            apply_normalization=args.normalize,
             apply_contrast_enhancement=not args.disable_contrast,
         )
 
-    print("Preprocessing completed.")
+    print("\nPreprocessing completed.")
     print(f"Output saved to: {args.output}")
-
     print(
         f"Processed dimensions: "
-        f"{processed.shape[1]}x{processed.shape[0]}"
+        f"{result.shape[1]}x{result.shape[0]}"
     )
 
 

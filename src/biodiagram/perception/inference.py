@@ -1,27 +1,14 @@
-
 """
-BioDiagramAI Unified Perception Inference Pipeline.
+BioDiagramAI unified perception pipeline.
 
-Combines:
-- Image loading and preprocessing
-- YOLO object detection
-- OCR text extraction
-- Perception schema integration
-- JSON result export
-- Detection and OCR status tracking
-
-File:
-src/biodiagram/perception/inference.py
+Runs object detection and OCR and combines their results
+into a PerceptionResult object.
 """
 
 from pathlib import Path
-from typing import Optional, List
 import argparse
 import json
 import time
-import traceback
-
-import cv2
 
 from biodiagram.perception.detector import (
     BiologyDetector,
@@ -33,9 +20,7 @@ from biodiagram.perception.preprocessing import (
     preprocess_image,
 )
 
-from biodiagram.perception.ocr import (
-    OCRProcessor,
-)
+from biodiagram.perception.ocr import OCRProcessor
 
 from biodiagram.perception.schemas import (
     ImageMetadata,
@@ -45,430 +30,195 @@ from biodiagram.perception.schemas import (
 )
 
 
-# ============================================================
-# PROJECT PATHS
-# ============================================================
-
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
-DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "artifacts" / "inference"
+DEFAULT_OUTPUT_DIR = (
+    PROJECT_ROOT / "artifacts" / "inference"
+)
 
-
-# ============================================================
-# UNIFIED INFERENCE PIPELINE
-# ============================================================
 
 class DiagramInference:
-    """
-    Unified perception pipeline for biology diagrams.
-
-    Combines object detection and OCR into a single
-    PerceptionResult schema.
-
-    Note:
-    The current detector processes the original image to
-    preserve original-coordinate bounding boxes.
-
-    Preprocessing is executed independently for image
-    validation and enhancement.
-    """
+    """Combined YOLO and OCR inference."""
 
     def __init__(
         self,
-        detector_config: str = "models/detector_config.yaml",
-        ocr_confidence: float = 0.25,
-        gpu: bool = False,
-    ) -> None:
+        detector_config="models/detector_config.yaml",
+        ocr_confidence=0.20,
+        gpu=False,
+        run_detector=True,
+        run_ocr=True,
+    ):
 
         self.detector_config = detector_config
+
         self.ocr_confidence = float(ocr_confidence)
+
         self.gpu = gpu
 
-        self.detector: Optional[BiologyDetector] = None
-        self.ocr_processor: Optional[OCRProcessor] = None
+        self.detector = (
+            BiologyDetector(detector_config)
+            if run_detector
+            else None
+        )
 
-        self.initialization_warnings: List[str] = []
-
-        # ----------------------------------------------------
-        # Initialize object detector
-        # ----------------------------------------------------
-
-        try:
-            self.detector = BiologyDetector(
-                config_path=detector_config,
-            )
-
-            print("Biology detector initialized.")
-
-        except Exception as exc:
-
-            warning = (
-                f"Detector initialization failed: {exc}"
-            )
-
-            self.initialization_warnings.append(warning)
-
-            print(warning)
-
-        # ----------------------------------------------------
-        # Initialize OCR processor
-        # ----------------------------------------------------
-
-        try:
-            self.ocr_processor = OCRProcessor(
+        self.ocr_processor = (
+            OCRProcessor(
                 languages=["en"],
-                gpu=self.gpu,
+                gpu=gpu,
                 confidence_threshold=self.ocr_confidence,
+                mode="labels",
+                mag_ratio=1.0,
             )
-
-            print("OCR processor initialized.")
-
-        except Exception as exc:
-
-            warning = (
-                f"OCR initialization failed: {exc}"
-            )
-
-            self.initialization_warnings.append(warning)
-
-            print(warning)
-
-    # ========================================================
-    # IMAGE METADATA
-    # ========================================================
+            if run_ocr
+            else None
+        )
 
     @staticmethod
     def create_image_metadata(
-        image_path: str,
+        image_path,
         image,
-        preprocessing_applied: bool = False,
-    ) -> ImageMetadata:
-        """
-        Create image metadata from an image.
-        """
-
-        path = Path(image_path)
+        preprocessing_applied=False,
+    ):
 
         height, width = image.shape[:2]
 
         return ImageMetadata(
-            image_id=path.stem,
-            filename=path.name,
-            width=int(width),
-            height=int(height),
+            image_id=Path(image_path).stem,
+            filename=Path(image_path).name,
+            width=width,
+            height=height,
             color_mode="BGR",
-            source="user_upload",
             preprocessing_applied=preprocessing_applied,
         )
 
-    # ========================================================
-    # OBJECT DETECTION
-    # ========================================================
-
-    def run_detector(
-        self,
-        image_path: str,
-        confidence: Optional[float] = None,
-    ) -> List[EntityDetection]:
-        """
-        Execute YOLO detection and convert results
-        into EntityDetection schema objects.
-        """
-
-        if self.detector is None:
-            raise RuntimeError(
-                "Detector is not initialized."
-            )
-
-        raw_detections = self.detector.predict(
-            image_path=str(image_path),
-            confidence=confidence,
-        )
-
-        detections: List[EntityDetection] = []
-
-        for index, detection in enumerate(raw_detections):
-
-            bbox_values = detection["bbox_xyxy"]
-
-            entity = EntityDetection(
-                detection_id=f"det_{index + 1}",
-                class_id=int(detection["class_id"]),
-                class_name=str(detection["class_name"]),
-                bbox=BoundingBox(
-                    x_min=float(bbox_values[0]),
-                    y_min=float(bbox_values[1]),
-                    x_max=float(bbox_values[2]),
-                    y_max=float(bbox_values[3]),
-                ),
-                confidence=float(detection["confidence"]),
-                model_name="YOLO",
-                attributes={},
-            )
-
-            detections.append(entity)
-
-        return detections
-
-    # ========================================================
-    # OCR
-    # ========================================================
-
-    def run_ocr(
-        self,
-        image_path: str,
-        suppress_lines: bool = False,
-    ):
-        """
-        Execute OCR and return OCRDetection objects.
-        """
-
-        if self.ocr_processor is None:
-            raise RuntimeError(
-                "OCR processor is not initialized."
-            )
-
-        return self.ocr_processor.extract_text(
-            image_path=str(image_path),
-            suppress_lines=suppress_lines,
-        )
-
-    # ========================================================
-    # MAIN INFERENCE
-    # ========================================================
-
     def run(
         self,
-        image_path: str,
-        detector_confidence: Optional[float] = None,
-        suppress_lines: bool = False,
-        enable_preprocessing: bool = True,
-    ) -> PerceptionResult:
-        """
-        Run unified perception on a biology diagram.
+        image_path,
+        detector_confidence=None,
+        suppress_lines=False,
+        apply_preprocessing=True,
+    ):
 
-        Args:
-            image_path:
-                Input diagram image.
+        path = resolve_path(image_path)
 
-            detector_confidence:
-                Optional YOLO confidence threshold.
-
-            suppress_lines:
-                Enable notebook line suppression for OCR.
-
-            enable_preprocessing:
-                Run preprocessing before perception.
-
-        Returns:
-            PerceptionResult object.
-        """
-
-        input_path = Path(image_path)
-
-        if not input_path.exists():
-            raise FileNotFoundError(
-                f"Input image not found: {input_path}"
-            )
+        if not path.exists():
+            raise FileNotFoundError(path)
 
         start_time = time.time()
 
-        warnings = list(self.initialization_warnings)
+        original_image = load_image(str(path))
 
-        # ----------------------------------------------------
-        # Load original image
-        # ----------------------------------------------------
-
-        original_image = load_image(str(input_path))
-
-        image_metadata = self.create_image_metadata(
-            image_path=str(input_path),
-            image=original_image,
-            preprocessing_applied=False,
-        )
-
-        # ----------------------------------------------------
-        # Preprocessing
-        # ----------------------------------------------------
-
-        preprocessing_success = False
-
-        if enable_preprocessing:
-
-            try:
-
-                processed_image = preprocess_image(
-                    image_path=str(input_path),
-                    rotation_angle=0.0,
-                    max_width=1280,
-                    max_height=1280,
-                    apply_perspective=False,
-                    apply_denoising=True,
-                    apply_normalization=False,
-                    apply_contrast_enhancement=True,
-                )
-
-                if processed_image is None:
-                    warnings.append(
-                        "Preprocessing returned an empty image."
-                    )
-
-                else:
-
-                    preprocessing_success = True
-
-                    print(
-                        "Image preprocessing completed successfully."
-                    )
-
-            except Exception as exc:
-
-                warnings.append(
-                    f"Preprocessing failed: {exc}"
-                )
-
-                print(
-                    f"Preprocessing warning: {exc}"
-                )
-
-        image_metadata.preprocessing_applied = (
-            preprocessing_success
-        )
-
-        # ----------------------------------------------------
-        # Object detection
-        # ----------------------------------------------------
-
-        entity_detections = []
+        warnings = []
+        entities = []
+        text_regions = []
 
         detector_status = "not_run"
+        ocr_status = "not_run"
 
-        try:
+        # Keep YOLO on the original image so boxes match its coordinates.
+        # Preprocessing is used for validation here.
+        if apply_preprocessing:
+            try:
+                preprocess_image(str(path))
+            except Exception as exc:
+                warnings.append(
+                    f"Preprocessing check failed: {exc}"
+                )
 
-            if self.detector is not None:
+        if self.detector:
 
-                entity_detections = self.run_detector(
-                    image_path=str(input_path),
+            try:
+                raw_detections = self.detector.predict(
+                    path,
                     confidence=detector_confidence,
                 )
 
+                for index, item in enumerate(raw_detections):
+
+                    x1, y1, x2, y2 = item["bbox_xyxy"]
+
+                    entities.append(
+                        EntityDetection(
+                            detection_id=f"det_{index + 1}",
+                            class_id=item["class_id"],
+                            class_name=item["class_name"],
+                            bbox=BoundingBox(
+                                x_min=x1,
+                                y_min=y1,
+                                x_max=x2,
+                                y_max=y2,
+                            ),
+                            confidence=item["confidence"],
+                            model_name="YOLO",
+                        )
+                    )
+
                 detector_status = "success"
 
-                print(
-                    f"Object detections: {len(entity_detections)}"
-                )
+                if not raw_detections:
+                    warnings.append(
+                        "Detector returned zero detections."
+                    )
 
-            else:
-
+            except Exception as exc:
                 detector_status = "failed"
 
                 warnings.append(
-                    "Object detector is unavailable."
+                    f"Detector failed: {exc}"
                 )
 
-        except Exception as exc:
+        if self.ocr_processor:
 
-            detector_status = "failed"
-
-            warnings.append(
-                f"Detector inference failed: {exc}"
-            )
-
-            print(
-                f"Detector error: {exc}"
-            )
-
-        # ----------------------------------------------------
-        # OCR
-        # ----------------------------------------------------
-
-        text_regions = []
-
-        ocr_status = "not_run"
-
-        try:
-
-            if self.ocr_processor is not None:
-
-                text_regions = self.run_ocr(
-                    image_path=str(input_path),
-                    suppress_lines=suppress_lines,
+            try:
+                text_regions = (
+                    self.ocr_processor.extract_text(
+                        str(path),
+                        suppress_lines=suppress_lines,
+                        use_preprocessing=apply_preprocessing,
+                    )
                 )
 
                 ocr_status = "success"
 
-                print(
-                    f"OCR text regions: {len(text_regions)}"
-                )
+                if not text_regions:
+                    warnings.append(
+                        "OCR returned zero text regions."
+                    )
 
-            else:
-
+            except Exception as exc:
                 ocr_status = "failed"
 
                 warnings.append(
-                    "OCR processor is unavailable."
+                    f"OCR failed: {exc}"
                 )
 
-        except Exception as exc:
-
-            ocr_status = "failed"
-
-            warnings.append(
-                f"OCR inference failed: {exc}"
-            )
-
-            print(
-                f"OCR error: {exc}"
-            )
-
-        # ----------------------------------------------------
-        # Processing time
-        # ----------------------------------------------------
-
-        processing_time = time.time() - start_time
-
-        # ----------------------------------------------------
-        # Construct final perception result
-        # ----------------------------------------------------
-
         result = PerceptionResult(
-            image=image_metadata,
-            detections=entity_detections,
+            image=self.create_image_metadata(
+                str(path),
+                original_image,
+                apply_preprocessing,
+            ),
+            detections=entities,
             text_regions=text_regions,
-            processing_time_seconds=float(processing_time),
+            processing_time_seconds=float(
+                time.time() - start_time
+            ),
             detector_status=detector_status,
             ocr_status=ocr_status,
             warnings=warnings,
         )
 
-        print("\nInference completed.")
-        print(f"Detector status: {detector_status}")
-        print(f"OCR status: {ocr_status}")
-        print(f"Processing time: {processing_time:.2f} seconds")
-
         return result
 
-    # ========================================================
-    # JSON EXPORT
-    # ========================================================
-
     @staticmethod
-    def save_result(
-        result: PerceptionResult,
-        output_path: str,
-    ) -> None:
-        """
-        Save unified perception result as JSON.
-        """
+    def save_result(result, output_path):
 
-        destination = Path(output_path)
+        destination = resolve_path(output_path)
 
         destination.parent.mkdir(
             parents=True,
             exist_ok=True,
         )
-
-        result_data = result.model_dump()
 
         with destination.open(
             "w",
@@ -476,86 +226,61 @@ class DiagramInference:
         ) as file:
 
             json.dump(
-                result_data,
+                result.model_dump(),
                 file,
-                indent=4,
+                indent=2,
                 ensure_ascii=False,
             )
 
-        print(
-            f"Perception result saved to: {destination}"
-        )
 
-
-# ============================================================
-# COMMAND LINE INTERFACE
-# ============================================================
-
-def main() -> None:
+def main():
 
     parser = argparse.ArgumentParser(
-        description="BioDiagramAI unified perception inference"
+        description="BioDiagramAI perception inference"
     )
 
-    parser.add_argument(
-        "image",
-        type=str,
-        help="Path to input diagram image",
-    )
+    parser.add_argument("image")
 
     parser.add_argument(
         "--config",
-        type=str,
         default="models/detector_config.yaml",
-        help="YOLO detector configuration path",
     )
 
     parser.add_argument(
         "--output",
-        type=str,
         default=str(
             DEFAULT_OUTPUT_DIR / "perception_result.json"
         ),
-        help="Output JSON path",
     )
 
     parser.add_argument(
         "--ocr-confidence",
         type=float,
-        default=0.25,
-        help="Minimum OCR confidence",
+        default=0.20,
     )
 
     parser.add_argument(
         "--detector-confidence",
         type=float,
         default=None,
-        help="Optional detector confidence threshold",
     )
 
     parser.add_argument(
         "--gpu",
         action="store_true",
-        help="Enable GPU for OCR",
     )
 
     parser.add_argument(
         "--suppress-lines",
         action="store_true",
-        help="Suppress notebook lines during OCR",
     )
 
     parser.add_argument(
         "--disable-preprocessing",
         action="store_true",
-        help="Disable image preprocessing",
     )
 
     args = parser.parse_args()
-
-    # --------------------------------------------------------
-    # Initialize pipeline
-    # --------------------------------------------------------
 
     pipeline = DiagramInference(
         detector_config=args.config,
@@ -563,32 +288,34 @@ def main() -> None:
         gpu=args.gpu,
     )
 
-    # --------------------------------------------------------
-    # Run inference
-    # --------------------------------------------------------
-
     result = pipeline.run(
         image_path=args.image,
         detector_confidence=args.detector_confidence,
         suppress_lines=args.suppress_lines,
-        enable_preprocessing=not args.disable_preprocessing,
+        apply_preprocessing=(
+            not args.disable_preprocessing
+        ),
     )
-
-    # --------------------------------------------------------
-    # Save result
-    # --------------------------------------------------------
 
     pipeline.save_result(
-        result=result,
-        output_path=args.output,
+        result,
+        args.output,
     )
 
-    print("\nBioDiagramAI perception pipeline completed.")
+    print(
+        f"Detector={result.detector_status}; "
+        f"OCR={result.ocr_status}; "
+        f"detections={len(result.detections)}; "
+        f"text={len(result.text_regions)}"
+    )
 
+    print("Warnings:", result.warnings)
 
-# ============================================================
-# ENTRY POINT
-# ============================================================
+    print(
+        "Saved:",
+        resolve_path(args.output),
+    )
+
 
 if __name__ == "__main__":
     main()

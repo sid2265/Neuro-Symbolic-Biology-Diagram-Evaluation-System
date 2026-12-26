@@ -2,18 +2,7 @@
 """
 BioDiagramAI Object Detector.
 
-Loads a YOLO detector, performs inference on biology diagram images,
-and returns detected objects with bounding boxes, class IDs, and
-confidence scores.
-
-The model weights and inference settings are configurable.
-
-Run:
-    python src/biodiagram/perception/detector.py image.jpg
-
-Run with custom config:
-    python src/biodiagram/perception/detector.py image.jpg \
-        --config models/detector_config.yaml
+Configurable YOLO inference for biological diagrams.
 """
 
 from __future__ import annotations
@@ -23,22 +12,24 @@ from pathlib import Path
 from typing import Any
 
 import cv2
+import numpy as np
 import yaml
-
 from ultralytics import YOLO
-from ultralytics.engine.results import Boxes, Results
+from ultralytics.engine.results import Results
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
+def resolve_path(path: str | Path) -> Path:
+    """Resolve a path relative to the project root."""
+    path = Path(path)
+    return path if path.is_absolute() else PROJECT_ROOT / path
+
+
 def load_config(config_path: str | Path) -> dict[str, Any]:
-    """Load detector configuration from YAML."""
-
-    path = Path(config_path)
-
-    if not path.is_absolute():
-        path = PROJECT_ROOT / path
+    """Load and validate detector configuration."""
+    path = resolve_path(config_path)
 
     if not path.exists():
         raise FileNotFoundError(
@@ -48,32 +39,21 @@ def load_config(config_path: str | Path) -> dict[str, Any]:
     with path.open("r", encoding="utf-8") as file:
         config = yaml.safe_load(file) or {}
 
-    if "model" not in config:
+    if not isinstance(config.get("model"), dict):
         raise ValueError(
-            "Config must contain a 'model' section."
+            "Config requires a model section."
         )
 
-    if "inference" not in config:
+    if not isinstance(config.get("inference"), dict):
         raise ValueError(
-            "Config must contain an 'inference' section."
+            "Config requires an inference section."
         )
 
     return config
 
 
-def resolve_path(path: str | Path) -> Path:
-    """Resolve a model or image path relative to project root."""
-
-    path = Path(path)
-
-    if path.is_absolute():
-        return path
-
-    return PROJECT_ROOT / path
-
-
 class BiologyDetector:
-    """YOLO-based object detector for biological diagrams."""
+    """YOLO-based detector for biological diagrams."""
 
     def __init__(
         self,
@@ -84,35 +64,48 @@ class BiologyDetector:
         weights = self.config["model"].get("weights")
 
         if not weights:
-            raise ValueError(
-                "Model weights path is missing in detector config."
-            )
+            raise ValueError("Model weights are missing.")
 
-        # Allow Ultralytics to download standard pretrained weights.
-        if Path(weights).name == weights:
-            self.model = YOLO(weights)
+        weight_path = Path(str(weights))
+
+        if (
+            weight_path.is_absolute()
+            or weight_path.exists()
+            or "/" in str(weights)
+            or "\\" in str(weights)
+        ):
+            resolved = resolve_path(weights)
+
+            if not resolved.exists():
+                raise FileNotFoundError(
+                    f"Model weights not found: {resolved}"
+                )
+
+            self.model = YOLO(str(resolved))
         else:
-            weights_path = resolve_path(weights)
-            self.model = YOLO(str(weights_path))
+            # Allows Ultralytics model names such as yolov8n.pt
+            self.model = YOLO(str(weights))
 
         self.inference_config = self.config["inference"]
 
-        self.class_names = self.config.get("class_names")
+        # YOLO class names may be a dictionary or list.
+        configured_names = self.config.get("class_names")
 
-        if self.class_names is None:
+        if configured_names:
+            self.class_names = configured_names
+        else:
             self.class_names = self.model.names
 
     def get_class_name(self, class_id: int) -> str:
-        """Return class name safely for dictionary or list mappings."""
+        """Return the class name for a YOLO class ID."""
+        names = self.class_names
 
-        if isinstance(self.class_names, dict):
-            return str(
-                self.class_names.get(class_id, class_id)
-            )
+        if isinstance(names, dict):
+            return str(names.get(class_id, "unknown"))
 
-        if isinstance(self.class_names, list):
-            if 0 <= class_id < len(self.class_names):
-                return str(self.class_names[class_id])
+        if isinstance(names, (list, tuple)):
+            if 0 <= class_id < len(names):
+                return str(names[class_id])
 
         return str(class_id)
 
@@ -121,48 +114,72 @@ class BiologyDetector:
         image_path: str | Path,
         confidence: float | None = None,
         iou: float | None = None,
+        image_size: int | None = None,
+        device: str | int | None = None,
     ) -> list[dict[str, Any]]:
-        """
-        Detect objects in an input image.
+        """Run YOLO inference and return detected objects."""
 
-        Returns:
-            List containing class_id, class_name, confidence,
-            and bbox_xyxy for every detection.
-        """
+        path = resolve_path(image_path)
 
-        image_path = resolve_path(image_path)
-
-        if not image_path.exists():
+        if not path.exists():
             raise FileNotFoundError(
-                f"Input image not found: {image_path}"
+                f"Image not found: {path}"
             )
 
-        if confidence is None:
-            confidence = self.inference_config.get(
-                "confidence_threshold", 0.25
-            )
+        cfg = self.inference_config
 
-        if iou is None:
-            iou = self.inference_config.get(
-                "iou_threshold", 0.45
-            )
-
-        image_size = self.inference_config.get(
-            "image_size", 640
+        conf = float(
+            confidence
+            if confidence is not None
+            else cfg.get("confidence_threshold", 0.25)
         )
 
-        device = self.inference_config.get("device")
+        iou_value = float(
+            iou
+            if iou is not None
+            else cfg.get("iou_threshold", 0.45)
+        )
+
+        imgsz = int(
+            image_size
+            if image_size is not None
+            else cfg.get("image_size", 640)
+        )
+
+        if not 0 <= conf <= 1:
+            raise ValueError(
+                "Confidence must be between 0 and 1."
+            )
+
+        if not 0 <= iou_value <= 1:
+            raise ValueError(
+                "IoU must be between 0 and 1."
+            )
+
+        if imgsz < 32:
+            raise ValueError(
+                "Image size must be at least 32."
+            )
+
+        selected_device = (
+            device
+            if device is not None
+            else cfg.get("device")
+        )
 
         prediction_args: dict[str, Any] = {
-            "source": str(image_path),
-            "conf": confidence,
-            "iou": iou,
-            "imgsz": image_size,
+            "source": str(path),
+            "conf": conf,
+            "iou": iou_value,
+            "imgsz": imgsz,
             "verbose": False,
+            "max_det": int(
+                cfg.get("max_detections", 300)
+            ),
         }
 
-        if device is not None:
-            prediction_args["device"] = device
+        if selected_device is not None:
+            prediction_args["device"] = selected_device
 
         results = self.model.predict(**prediction_args)
 
@@ -170,46 +187,39 @@ class BiologyDetector:
 
         for result in results:
 
-            # Narrow the Ultralytics union return type.
             if not isinstance(result, Results):
                 continue
 
-            boxes: Boxes | None = result.boxes
-
-            if boxes is None or len(boxes) == 0:
+            if result.boxes is None:
                 continue
 
-            for index in range(len(boxes)):
+            for box in result.boxes:
 
-                class_id = int(
-                    boxes.cls[index].item()
-                )
+                class_id = int(box.cls[0].item())
+                score = float(box.conf[0].item())
 
-                score = float(
-                    boxes.conf[index].item()
-                )
+                coordinates = [
+                    float(value)
+                    for value in box.xyxy[0].tolist()
+                ]
 
-                coordinates = boxes.xyxy[index].tolist()
+                if not all(np.isfinite(coordinates)):
+                    continue
 
                 x1, y1, x2, y2 = coordinates
 
-                class_name = self.get_class_name(
-                    class_id
-                )
+                if x2 <= x1 or y2 <= y1:
+                    continue
 
-                detections.append(
-                    {
-                        "class_id": class_id,
-                        "class_name": class_name,
-                        "confidence": round(score, 4),
-                        "bbox_xyxy": [
-                            round(x1, 2),
-                            round(y1, 2),
-                            round(x2, 2),
-                            round(y2, 2),
-                        ],
-                    }
-                )
+                detections.append({
+                    "class_id": class_id,
+                    "class_name": self.get_class_name(class_id),
+                    "confidence": round(score, 4),
+                    "bbox_xyxy": [
+                        round(value, 2)
+                        for value in coordinates
+                    ],
+                })
 
         return detections
 
@@ -217,120 +227,132 @@ class BiologyDetector:
         self,
         image_path: str | Path,
         output_path: str | Path,
+        confidence: float | None = None,
     ) -> Path:
-        """Save an image with detected boxes and labels."""
+        """Run YOLO and save an image with bounding boxes."""
 
-        image_path = resolve_path(image_path)
-        output_path = resolve_path(output_path)
+        src = resolve_path(image_path)
+        dst = resolve_path(output_path)
 
-        if not image_path.exists():
+        if not src.exists():
             raise FileNotFoundError(
-                f"Input image not found: {image_path}"
+                f"Image not found: {src}"
             )
 
-        output_path.parent.mkdir(
+        dst.parent.mkdir(
             parents=True,
             exist_ok=True,
         )
 
-        results = self.model.predict(
-            source=str(image_path),
-            conf=self.inference_config.get(
-                "confidence_threshold", 0.25
+        args: dict[str, Any] = {
+            "source": str(src),
+            "conf": (
+                confidence
+                if confidence is not None
+                else self.inference_config.get(
+                    "confidence_threshold", 0.25
+                )
             ),
-            imgsz=self.inference_config.get(
+            "iou": self.inference_config.get(
+                "iou_threshold", 0.45
+            ),
+            "imgsz": self.inference_config.get(
                 "image_size", 640
             ),
-            verbose=False,
+            "verbose": False,
+        }
+
+        device = self.inference_config.get("device")
+
+        if device is not None:
+            args["device"] = device
+
+        results = self.model.predict(**args)
+
+        result = next(
+            (
+                item
+                for item in results
+                if isinstance(item, Results)
+            ),
+            None,
         )
 
-        annotated_image = None
-
-        for result in results:
-            if isinstance(result, Results):
-                annotated_image = result.plot()
-                break
-
-        if annotated_image is None:
+        if result is None or result.orig_img is None:
             raise RuntimeError(
-                "YOLO returned no valid prediction results."
+                "YOLO returned no valid result."
             )
 
-        success = cv2.imwrite(
-            str(output_path),
+        annotated_image = result.plot()
+
+        if not cv2.imwrite(
+            str(dst),
             annotated_image,
-        )
-
-        if not success:
-            raise RuntimeError(
-                f"Could not save annotated image: {output_path}"
+        ):
+            raise IOError(
+                f"Could not save annotated image: {dst}"
             )
 
-        return output_path
+        return dst
 
 
 def main() -> None:
     """Command-line entry point."""
 
     parser = argparse.ArgumentParser(
-        description="Run BioDiagramAI YOLO object detection."
+        description="BioDiagramAI YOLO detection"
     )
 
-    parser.add_argument(
-        "image",
-        type=str,
-        help="Input image path.",
-    )
+    parser.add_argument("image")
 
     parser.add_argument(
         "--config",
-        type=str,
         default="models/detector_config.yaml",
-        help="Detector YAML configuration path.",
     )
 
     parser.add_argument(
         "--confidence",
         type=float,
         default=None,
-        help="Optional confidence threshold override.",
+    )
+
+    parser.add_argument(
+        "--image-size",
+        type=int,
+        default=None,
     )
 
     parser.add_argument(
         "--output",
-        type=str,
         default=None,
-        help="Optional path for saving annotated image.",
     )
 
     args = parser.parse_args()
 
-    detector = BiologyDetector(
-        config_path=args.config
-    )
+    detector = BiologyDetector(args.config)
 
     detections = detector.predict(
-        image_path=args.image,
+        args.image,
         confidence=args.confidence,
+        image_size=args.image_size,
     )
 
     print("\nDetection results:")
 
-    if not detections:
-        print("No objects detected.")
-
     for detection in detections:
         print(detection)
 
+    if not detections:
+        print("No objects detected.")
+
     if args.output:
         saved_path = detector.save_annotated_image(
-            image_path=args.image,
-            output_path=args.output,
+            args.image,
+            args.output,
+            args.confidence,
         )
 
-        print(
-            f"\nAnnotated image saved to: {saved_path}"
-        )
+        print("Saved annotated image:", saved_path)
 
 
 if __name__ == "__main__":

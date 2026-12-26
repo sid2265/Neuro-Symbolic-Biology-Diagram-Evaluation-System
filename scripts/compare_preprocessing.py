@@ -1,48 +1,56 @@
 
 """
-Compare preprocessing methods on a single biology diagram.
+Compare preprocessing techniques for BioDiagramAI.
 
-Run from the project root:
-python scripts/compare_preprocessing.py "C:/Users/Siddhesh/Downloads/IMG_20260911_142807.jpg"
+Outputs:
+- Original image
+- Perspective-corrected image
+- Denoised image
+- Contrast-enhanced image
+- Full preprocessing pipeline
 """
 
-import sys
 from pathlib import Path
+import sys
 
 import cv2
 
-sys.path.insert(
-    0,
-    str(Path(__file__).resolve().parents[1] / "src"),
-)
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+SRC_PATH = PROJECT_ROOT / "src"
+
+if str(SRC_PATH) not in sys.path:
+    sys.path.insert(0, str(SRC_PATH))
 
 from biodiagram.perception.preprocessing import (
     load_image,
-    preprocess_image,
-    preprocess_for_ocr,
     perspective_correct,
-    suppress_horizontal_lines,
+    denoise_image,
+    enhance_contrast,
+    preprocess_image,
 )
 
 
-def save_image(path, image):
+def save_image(path: Path, image):
     path.parent.mkdir(parents=True, exist_ok=True)
 
     if not cv2.imwrite(str(path), image):
-        raise IOError(f"Could not save: {path}")
+        raise IOError(f"Failed to save image: {path}")
+
+    print(f"Saved: {path}")
 
 
-def main():
+def compare_preprocessing(image_path: str):
 
-    if len(sys.argv) < 2:
-        print("Usage: python scripts/compare_preprocessing.py image.jpg")
-        return
+    input_path = Path(image_path)
 
-    image_path = Path(sys.argv[1])
+    if not input_path.exists():
+        raise FileNotFoundError(input_path)
 
-    output_dir = Path("artifacts/preprocessing_comparison")
+    output_dir = PROJECT_ROOT / "artifacts" / "preprocessing_comparison"
 
-    original = load_image(image_path)
+    original = load_image(input_path)
 
     # 1. Original image
     save_image(
@@ -50,49 +58,60 @@ def main():
         original,
     )
 
-    # 2. Standard preprocessing
-    standard = preprocess_image(
-        image_path,
-        apply_perspective=False,
-    )
-
-    save_image(
-        output_dir / "02_standard_enhancement.jpg",
-        standard,
-    )
-
-    # 3. Perspective correction only
+    # 2. Perspective correction
     perspective = perspective_correct(original)
 
     save_image(
-        output_dir / "03_perspective_correction.jpg",
+        output_dir / "02_perspective_corrected.jpg",
         perspective,
     )
 
-    # 4. OCR adaptive threshold
-    ocr = preprocess_for_ocr(
-        image_path,
-        suppress_lines=False,
+    # 3. Denoising
+    denoised = denoise_image(
+        perspective,
+        strength=5,
     )
 
     save_image(
-        output_dir / "04_adaptive_threshold_ocr.jpg",
-        ocr,
+        output_dir / "03_denoised.jpg",
+        denoised,
     )
 
-    # 5. OCR with notebook line suppression
-    ocr_lines_removed = suppress_horizontal_lines(
-        ocr,
+    # 4. Contrast enhancement
+    enhanced = enhance_contrast(
+        denoised,
+        clip_limit=2.0,
     )
 
     save_image(
-        output_dir / "05_ocr_line_suppression.jpg",
-        ocr_lines_removed,
+        output_dir / "04_contrast_enhanced.jpg",
+        enhanced,
     )
 
-    print("Comparison completed.")
-    print(f"Images saved in: {output_dir.resolve()}")
+    # 5. Full preprocessing
+    full = preprocess_image(
+        image_path=input_path,
+        apply_perspective=True,
+        apply_denoising=True,
+        apply_contrast_enhancement=True,
+    )
+
+    save_image(
+        output_dir / "05_full_preprocessing.jpg",
+        full,
+    )
+
+    print("\nPreprocessing comparison completed.")
+    print("Results directory:", output_dir)
 
 
 if __name__ == "__main__":
-    main()
+
+    if len(sys.argv) < 2:
+        print(
+            'Usage: python scripts/compare_preprocessing.py '
+            '"path/to/image.jpg"'
+        )
+        sys.exit(1)
+
+    compare_preprocessing(sys.argv[1])
