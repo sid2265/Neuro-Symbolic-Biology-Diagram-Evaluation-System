@@ -1,5 +1,6 @@
 ﻿"""Compare student and reference biological diagram scene graphs."""
 
+from collections import Counter
 from typing import Any, Mapping
 
 from biodiagram.representation.schemas import SceneGraph
@@ -15,11 +16,12 @@ def _read(value: Any, key: str, default: Any = None) -> Any:
 
 
 def _normalize(value: Any) -> str:
-    """Normalize text for case-insensitive comparison."""
+    """Normalize biological entity names for comparison."""
 
     if value is None:
         return ""
-    return " ".join(str(value).strip().lower().split())
+
+    return " ".join(str(value).strip().casefold().split())
 
 
 def _nodes(graph: Any) -> list[Any]:
@@ -31,7 +33,7 @@ def _edges(graph: Any) -> list[Any]:
 
 
 def _node_signature(node: Any) -> tuple[str, str]:
-    """Return the biological element type and normalized label."""
+    """Create a normalized signature for a biological entity."""
 
     return (
         _normalize(_read(node, "element_type")),
@@ -39,11 +41,15 @@ def _node_signature(node: Any) -> tuple[str, str]:
     )
 
 
+def _node_id(node: Any) -> str:
+    return str(_read(node, "node_id", ""))
+
+
 def _edge_signature(
     edge: Any,
     node_mapping: dict[str, str] | None = None,
 ) -> tuple[str, str, str]:
-    """Return a directed relationship signature."""
+    """Create a directed relationship signature."""
 
     mapping = node_mapping or {}
 
@@ -60,61 +66,96 @@ def _edge_signature(
 def _match_nodes(
     student_nodes: list[Any],
     reference_nodes: list[Any],
-) -> tuple[dict[str, str], list[Any], list[Any], list[dict[str, Any]]]:
-    """Match nodes using element types and labels."""
+) -> tuple[
+    dict[str, str],
+    list[Any],
+    list[Any],
+    list[dict[str, Any]],
+    list[Any],
+]:
+    """Match student nodes against reference nodes one-to-one."""
 
     unmatched_reference = list(reference_nodes)
+
     node_mapping = {}
     extra_nodes = []
     mismatches = []
+    exact_matches = []
 
+    # First pass: match exact normalized entity signatures.
     for student_node in student_nodes:
-        student_id = str(_read(student_node, "node_id", ""))
         student_signature = _node_signature(student_node)
 
-        exact_match = next(
+        match_index = next(
             (
-                node
-                for node in unmatched_reference
-                if _node_signature(node) == student_signature
+                index
+                for index, reference_node
+                in enumerate(unmatched_reference)
+                if _node_signature(reference_node) == student_signature
             ),
             None,
         )
 
-        if exact_match is not None:
-            reference_id = str(_read(exact_match, "node_id", ""))
-            node_mapping[student_id] = reference_id
-            unmatched_reference.remove(exact_match)
+        if match_index is None:
             continue
 
-        same_type = next(
+        reference_node = unmatched_reference.pop(match_index)
+
+        student_id = _node_id(student_node)
+        reference_id = _node_id(reference_node)
+
+        node_mapping[student_id] = reference_id
+        exact_matches.append(student_node)
+
+    # Second pass: identify same-type entities with incorrect labels.
+    for student_node in student_nodes:
+        student_id = _node_id(student_node)
+
+        if student_id in node_mapping:
+            continue
+
+        student_type = _normalize(
+            _read(student_node, "element_type")
+        )
+
+        match_index = next(
             (
-                node
-                for node in unmatched_reference
-                if _normalize(_read(node, "element_type"))
-                == student_signature[0]
+                index
+                for index, reference_node
+                in enumerate(unmatched_reference)
+                if _normalize(
+                    _read(reference_node, "element_type")
+                ) == student_type
             ),
             None,
         )
 
-        if same_type is not None:
-            reference_id = str(_read(same_type, "node_id", ""))
-            node_mapping[student_id] = reference_id
-            unmatched_reference.remove(same_type)
-
-            mismatches.append(
-                {
-                    "student_node_id": student_id,
-                    "reference_node_id": reference_id,
-                    "mismatch": "label_mismatch",
-                    "student_label": _read(student_node, "label"),
-                    "reference_label": _read(same_type, "label"),
-                }
-            )
-        else:
+        if match_index is None:
             extra_nodes.append(student_node)
+            continue
 
-    return node_mapping, unmatched_reference, extra_nodes, mismatches
+        reference_node = unmatched_reference.pop(match_index)
+
+        reference_id = _node_id(reference_node)
+        node_mapping[student_id] = reference_id
+
+        mismatches.append(
+            {
+                "student_node_id": student_id,
+                "reference_node_id": reference_id,
+                "mismatch": "label_mismatch",
+                "student_label": _read(student_node, "label"),
+                "reference_label": _read(reference_node, "label"),
+            }
+        )
+
+    return (
+        node_mapping,
+        unmatched_reference,
+        extra_nodes,
+        mismatches,
+        exact_matches,
+    )
 
 
 def compare_graphs(
@@ -122,10 +163,10 @@ def compare_graphs(
     reference_graph: SceneGraph | Mapping[str, Any],
 ) -> dict[str, Any]:
     """
-    Compare a student's scene graph against a reference scene graph.
+    Compare a student's scene graph with a reference scene graph.
 
-    Node matching uses element types and normalized labels. Edge matching
-    preserves direction and relationship type.
+    Identifies matched, missing, extra and incorrectly labelled
+    biological entities and relationships.
 
     Returns:
         A dictionary containing graph differences and similarity metrics.
@@ -133,6 +174,7 @@ def compare_graphs(
 
     student_nodes = _nodes(student_graph)
     reference_nodes = _nodes(reference_graph)
+
     student_edges = _edges(student_graph)
     reference_edges = _edges(reference_graph)
 
@@ -141,46 +183,57 @@ def compare_graphs(
         missing_nodes,
         extra_nodes,
         node_mismatches,
+        exact_node_matches,
     ) = _match_nodes(student_nodes, reference_nodes)
 
-    reference_edge_signatures = {
+    # Create relationship signatures after node mapping.
+    reference_edge_counts = Counter(
         _edge_signature(edge)
         for edge in reference_edges
-    }
+    )
 
     matched_edges = []
     missing_edges = []
     extra_edges = []
 
-    mapped_student_signatures = [
-        _edge_signature(edge, node_mapping)
-        for edge in student_edges
-    ]
+    # Match relationships one-to-one, preserving duplicates.
+    for edge in student_edges:
+        signature = _edge_signature(edge, node_mapping)
 
-    matched_reference_signatures = set()
-
-    for edge, signature in zip(student_edges, mapped_student_signatures):
-        if signature in reference_edge_signatures:
+        if reference_edge_counts[signature] > 0:
             matched_edges.append(edge)
-            matched_reference_signatures.add(signature)
+            reference_edge_counts[signature] -= 1
         else:
             extra_edges.append(edge)
+
+    # Any remaining reference relationships are missing.
+    remaining_reference_edges = reference_edge_counts.copy()
 
     for edge in reference_edges:
         signature = _edge_signature(edge)
 
-        if signature not in matched_reference_signatures:
+        if remaining_reference_edges[signature] > 0:
             missing_edges.append(edge)
+            remaining_reference_edges[signature] -= 1
 
-    total_elements = (
-        len(reference_nodes)
-        + len(reference_edges)
+    # Calculate similarity using exact matches only.
+    matched_node_count = len(exact_node_matches)
+    matched_edge_count = len(matched_edges)
+
+    reference_element_count = (
+        len(reference_nodes) + len(reference_edges)
     )
 
-    matched_elements = (
-        len(node_mapping) - len(node_mismatches)
-        + len(matched_edges)
+    student_element_count = (
+        len(student_nodes) + len(student_edges)
     )
+
+    total_elements = max(
+        reference_element_count,
+        student_element_count,
+    )
+
+    matched_elements = matched_node_count + matched_edge_count
 
     similarity = (
         matched_elements / total_elements
@@ -190,13 +243,21 @@ def compare_graphs(
 
     return {
         "similarity": round(similarity, 4),
-        "matched_node_count": len(node_mapping),
-        "matched_edge_count": len(matched_edges),
+
+        "matched_node_count": matched_node_count,
+        "matched_edge_count": matched_edge_count,
+
         "missing_nodes": missing_nodes,
         "extra_nodes": extra_nodes,
+
+        "missing_entities": missing_nodes,
+        "extra_entities": extra_nodes,
+
         "node_mismatches": node_mismatches,
+
         "missing_edges": missing_edges,
         "extra_edges": extra_edges,
+
         "is_identical": (
             not missing_nodes
             and not extra_nodes
