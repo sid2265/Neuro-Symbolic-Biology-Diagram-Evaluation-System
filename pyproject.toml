@@ -4,6 +4,29 @@ version = "0.1.0"
 description = "Neuro-symbolic AI system for explainable evaluation of student-drawn biological diagrams"
 requires-python = ">=3.10"
 
+dependencies = [
+    "opencv-python",
+    "Pillow",
+    "numpy",
+    "torch",
+    "torchvision",
+    "scikit-learn",
+    "ultralytics",
+    "paddlepaddle==3.2.0",
+    "paddleocr==3.8.0",
+    "networkx",
+    "fastapi",
+    "uvicorn",
+    "python-multipart",
+    "streamlit",
+    "pydantic",
+    "jsonschema",
+    "sqlalchemy",
+    "PyYAML",
+    "pandas",
+    "matplotlib",
+]
+
 [tool.black]
 line-length = 88
 target-version = ["py310"]
