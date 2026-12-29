@@ -8,9 +8,9 @@ import pytest
 
 from biodiagram.perception.inference import DiagramInference
 from biodiagram.representation.graph_builder import build_scene_graph
-#from biodiagram.representation.label_attachment import (
-#    attach_labels_to_nodes,
-#)
+from biodiagram.representation.label_attachment import (
+    attach_labels_to_nodes,
+)
 
 
 @pytest.fixture

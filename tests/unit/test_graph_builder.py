@@ -3,6 +3,7 @@
 
 import pytest
 from pydantic import ValidationError
+from typing import Any, cast
 
 from biodiagram.representation.graph_builder import build_scene_graph
 
@@ -157,7 +158,7 @@ def test_empty_element_type_raises_error():
 
 def test_non_mapping_detection_raises_error():
     # Intentionally invalid input for runtime validation.
-    detections = ["Cell"]  # type: ignore[arg-type]
+    detections = cast(Any, ["Cell"])
 
     with pytest.raises(ValueError, match="mapping"):
         build_scene_graph(detections)
