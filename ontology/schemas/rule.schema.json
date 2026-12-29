@@ -1,1 +1,204 @@
-{}
+
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bio-diagram-ai.org/schemas/rule.schema.json",
+  "title": "BioDiagramAI Rule Schema",
+  "description": "Schema for biological reasoning and teacher-defined assessment rules.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["metadata", "rules"],
+  "properties": {
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "description"],
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/biological_rule" },
+          { "$ref": "#/$defs/assessment_rule" }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "ontology_fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subject", "predicate", "object"],
+      "properties": {
+        "subject": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+        },
+        "predicate": {
+          "type": "string",
+          "pattern": "^rel\\.[a-z][a-z0-9_]*$"
+        },
+        "object": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+        }
+      }
+    },
+    "biological_rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "description",
+        "rule_type",
+        "status",
+        "scope",
+        "ontology_fact_id",
+        "expected_fact"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^rule\\.[a-z][a-z0-9_]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rule_type": {
+          "const": "biological"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "review_required",
+            "verified",
+            "approved",
+            "deprecated"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "general",
+            "category_specific",
+            "context_dependent"
+          ]
+        },
+        "ontology_fact_id": {
+          "type": "string",
+          "pattern": "^fact\\.[a-z][a-z0-9_]*$"
+        },
+        "expected_fact": {
+          "$ref": "#/$defs/ontology_fact"
+        },
+        "qualifiers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "assessment_rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "description",
+        "rule_type",
+        "status",
+        "scope",
+        "criterion"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^rule\\.[a-z][a-z0-9_]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rule_type": {
+          "const": "assessment"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "review_required",
+            "approved",
+            "deprecated"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "general",
+            "category_specific",
+            "context_dependent"
+          ]
+        },
+        "criterion": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "criterion_id",
+            "description",
+            "required_entities",
+            "required_relations"
+          ],
+          "properties": {
+            "criterion_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required_entities": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required_relations": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ontology_fact"
+              }
+            },
+            "weight": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}
