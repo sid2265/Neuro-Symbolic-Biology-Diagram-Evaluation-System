@@ -1,0 +1,115 @@
+{
+  "$schema": "https://bio-diagram-ai.org/schemas/assessment.schema.json",
+  "metadata": {
+    "assessment_id": "example_plant_cell_rubric",
+    "title": "Plant Cell Diagram Rubric",
+    "diagram_type": "plant_cell",
+    "version": "1.0.0",
+    "total_marks": 10,
+    "description": "Initial teacher rubric for assessing the completeness, biological accuracy, and labeling of a plant cell diagram.",
+    "created_by": "Biology Teacher",
+    "status": "draft"
+  },
+  "rubric": [
+    {
+      "criterion_id": "cell_boundary",
+      "name": "Cell boundary",
+      "description": "Award marks for a clear cell outline and for showing the cell wall outside the cell membrane.",
+      "marks": 2,
+      "required_entities": [
+        "bio.cell_wall",
+        "bio.cell_membrane"
+      ],
+      "errors": [
+        {
+          "error_id": "boundary_order_reversed",
+          "description": "The cell membrane is shown outside the cell wall.",
+          "severity": "major",
+          "mark_deduction": 1
+        }
+      ]
+    },
+    {
+      "criterion_id": "cytoplasm_and_nucleus",
+      "name": "Cytoplasm and nucleus",
+      "description": "Award marks for including the cytoplasm and nucleus and showing the nucleus within the cell.",
+      "marks": 2,
+      "required_entities": [
+        "bio.cytoplasm",
+        "bio.nucleus"
+      ],
+      "errors": [
+        {
+          "error_id": "nucleus_outside_cell",
+          "description": "The nucleus is drawn outside the cell boundary.",
+          "severity": "major",
+          "mark_deduction": 1
+        }
+      ]
+    },
+    {
+      "criterion_id": "plant_cell_organelles",
+      "name": "Plant cell organelles",
+      "description": "Award marks for including and distinguishing a chloroplast and a vacuole.",
+      "marks": 2,
+      "required_entities": [
+        "bio.chloroplast",
+        "bio.vacuole"
+      ],
+      "errors": [
+        {
+          "error_id": "chloroplast_misidentified",
+          "description": "A chloroplast is missing or identified as a different structure.",
+          "severity": "moderate",
+          "mark_deduction": 1
+        }
+      ]
+    },
+    {
+      "criterion_id": "mitochondrion",
+      "name": "Mitochondrion",
+      "description": "Award the mark for including a recognizable mitochondrion within the cell.",
+      "marks": 1,
+      "required_entities": [
+        "bio.mitochondrion"
+      ],
+      "errors": [
+        {
+          "error_id": "mitochondrion_missing_or_misidentified",
+          "description": "The mitochondrion is missing or identified as a different structure.",
+          "severity": "minor",
+          "mark_deduction": 1
+        }
+      ]
+    },
+    {
+      "criterion_id": "labels_and_placement",
+      "name": "Labels and placement",
+      "description": "Award marks for legible, correctly matched labels and biologically sensible placement of the required structures. Deduct for incorrect pointers or labels attached to the wrong structure.",
+      "marks": 3,
+      "required_entities": [
+        "bio.cell_wall",
+        "bio.cell_membrane",
+        "bio.cytoplasm",
+        "bio.nucleus",
+        "bio.chloroplast",
+        "bio.vacuole",
+        "bio.mitochondrion"
+      ],
+      "errors": [
+        {
+          "error_id": "label_points_to_wrong_structure",
+          "description": "A label or pointer identifies the wrong biological structure.",
+          "severity": "moderate",
+          "mark_deduction": 1
+        },
+        {
+          "error_id": "illegible_label",
+          "description": "A required label cannot be read clearly.",
+          "severity": "minor",
+          "mark_deduction": 0.5
+        }
+      ]
+    }
+  ]
+}
