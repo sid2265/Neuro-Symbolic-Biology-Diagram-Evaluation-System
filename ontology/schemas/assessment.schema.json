@@ -1,3 +1,4 @@
+
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://bio-diagram-ai.org/schemas/assessment.schema.json",
@@ -5,8 +6,16 @@
   "description": "Schema for teacher-authored diagram assessment rubrics, including marks, required entities, accepted alternatives, and error severity.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["metadata", "rubric"],
+  "required": [
+    "$schema",
+    "metadata",
+    "rubric"
+  ],
   "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Reference to the JSON Schema used to validate this assessment."
+    },
     "metadata": {
       "$ref": "#/$defs/metadata"
     },
@@ -65,7 +74,12 @@
         },
         "status": {
           "type": "string",
-          "enum": ["draft", "review_required", "approved", "deprecated"]
+          "enum": [
+            "draft",
+            "review_required",
+            "approved",
+            "deprecated"
+          ]
         }
       }
     },
@@ -129,7 +143,10 @@
     "entity_alternative": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["entity_id", "accepted_entity_ids"],
+      "required": [
+        "entity_id",
+        "accepted_entity_ids"
+      ],
       "properties": {
         "entity_id": {
           "$ref": "#/$defs/entity_id",
@@ -153,7 +170,12 @@
     "error": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["error_id", "description", "severity", "mark_deduction"],
+      "required": [
+        "error_id",
+        "description",
+        "severity",
+        "mark_deduction"
+      ],
       "properties": {
         "error_id": {
           "type": "string",
@@ -165,7 +187,12 @@
         },
         "severity": {
           "type": "string",
-          "enum": ["minor", "moderate", "major", "critical"],
+          "enum": [
+            "minor",
+            "moderate",
+            "major",
+            "critical"
+          ],
           "description": "Teacher-assigned impact level for this error."
         },
         "mark_deduction": {

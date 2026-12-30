@@ -1,5 +1,5 @@
 {
-  "$schema": "https://bio-diagram-ai.org/schemas/assessment.schema.json",
+  "$schema": "../schemas/assessment.schema.json",
   "metadata": {
     "assessment_id": "example_plant_cell_rubric",
     "title": "Plant Cell Diagram Rubric",
