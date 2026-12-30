@@ -1,0 +1,135 @@
+{
+  "$schema": "../schemas/assessment.schema.json",
+  "metadata": {
+    "assessment_id": "example_neuron_anatomy_synapse_rubric",
+    "title": "Neuron Anatomy and Synapse Diagram Rubric",
+    "diagram_type": "neuron_anatomy_and_synapse",
+    "version": "1.0.0",
+    "total_marks": 10,
+    "description": "Initial teacher rubric for assessing neuron anatomy, myelination, and the structures and direction of transmission at a chemical synapse.",
+    "created_by": "Biology Teacher",
+    "status": "draft"
+  },
+  "rubric": [
+    {
+      "criterion_id": "neuron_structure",
+      "name": "Main neuron structures",
+      "description": "Award marks for showing a recognizable cell body with its nucleus, branching dendrites, and an axon extending from the cell body.",
+      "marks": 2,
+      "required_entities": [
+        "bio.neuron",
+        "bio.neuron_cell_body",
+        "bio.nucleus",
+        "bio.dendrite",
+        "bio.axon"
+      ],
+      "errors": [
+        {
+          "error_id": "axon_and_dendrites_confused",
+          "description": "The axon and dendrites are reversed or identified as the same structure.",
+          "severity": "major",
+          "mark_deduction": 1
+        }
+      ]
+    },
+    {
+      "criterion_id": "axon_myelination",
+      "name": "Axon and myelin sheath",
+      "description": "Award marks for showing the myelin sheath around the axon and the gaps between sheath segments as nodes of Ranvier. Myelin should be shown only when the diagram represents a myelinated axon.",
+      "marks": 2,
+      "required_entities": [
+        "bio.axon",
+        "bio.myelin_sheath",
+        "bio.node_of_ranvier",
+        "bio.schwann_cell"
+      ],
+      "errors": [
+        {
+          "error_id": "node_shown_under_myelin",
+          "description": "A node of Ranvier is shown covered by a continuous myelin sheath.",
+          "severity": "moderate",
+          "mark_deduction": 1
+        }
+      ]
+    },
+    {
+      "criterion_id": "axon_terminal",
+      "name": "Axon terminal structures",
+      "description": "Award marks for a terminal branch ending in a synaptic knob and for showing synaptic vesicles within the presynaptic terminal.",
+      "marks": 2,
+      "required_entities": [
+        "bio.axon_terminal",
+        "bio.synaptic_knob",
+        "bio.synaptic_vesicle"
+      ],
+      "errors": [
+        {
+          "error_id": "vesicles_outside_terminal",
+          "description": "Synaptic vesicles are shown outside the presynaptic terminal.",
+          "severity": "moderate",
+          "mark_deduction": 1
+        }
+      ]
+    },
+    {
+      "criterion_id": "synapse_structure_and_transmission",
+      "name": "Synapse and transmission direction",
+      "description": "Award marks for distinguishing the presynaptic terminal, synaptic cleft, and postsynaptic membrane, and for showing neurotransmitter movement across the cleft toward the postsynaptic cell.",
+      "marks": 3,
+      "required_entities": [
+        "bio.synaptic_knob",
+        "bio.synaptic_cleft",
+        "bio.neurotransmitter",
+        "bio.postsynaptic_membrane"
+      ],
+      "errors": [
+        {
+          "error_id": "transmission_direction_reversed",
+          "description": "The diagram shows synaptic transmission proceeding from the postsynaptic side toward the presynaptic terminal.",
+          "severity": "major",
+          "mark_deduction": 2
+        },
+        {
+          "error_id": "synaptic_cleft_missing",
+          "description": "The space between the presynaptic and postsynaptic sides is not represented.",
+          "severity": "minor",
+          "mark_deduction": 1
+        }
+      ]
+    },
+    {
+      "criterion_id": "labels_and_layout",
+      "name": "Labels and layout",
+      "description": "Award the mark for legible labels attached to the correct structures and a clear layout that distinguishes the neuron from the synapse.",
+      "marks": 1,
+      "required_entities": [
+        "bio.neuron_cell_body",
+        "bio.nucleus",
+        "bio.dendrite",
+        "bio.axon",
+        "bio.myelin_sheath",
+        "bio.node_of_ranvier",
+        "bio.axon_terminal",
+        "bio.synaptic_knob",
+        "bio.synaptic_vesicle",
+        "bio.synaptic_cleft",
+        "bio.neurotransmitter",
+        "bio.postsynaptic_membrane"
+      ],
+      "errors": [
+        {
+          "error_id": "label_points_to_wrong_structure",
+          "description": "A label or pointer identifies the wrong structure.",
+          "severity": "moderate",
+          "mark_deduction": 0.5
+        },
+        {
+          "error_id": "illegible_label",
+          "description": "A required label cannot be read clearly.",
+          "severity": "minor",
+          "mark_deduction": 0.5
+        }
+      ]
+    }
+  ]
+}
