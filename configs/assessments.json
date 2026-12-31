@@ -1,0 +1,18 @@
+{
+    "assessments": [
+        {
+            "assessment_id": "amoeba_binary_fission",
+            "name": "Binary Fission in Amoeba",
+            "description": "Class 10 Biology Assessment",
+            "total_marks": 5.0,
+            "rubric": [
+                {
+                    "criterion_id": "C3",
+                    "name": "Labelling",
+                    "description": "Correct labels and positioning",
+                    "max_marks": 5.0
+                }
+            ]
+        }
+    ]
+}

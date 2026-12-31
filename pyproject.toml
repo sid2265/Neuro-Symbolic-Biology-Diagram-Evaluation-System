@@ -45,9 +45,7 @@ addopts = "-v --strict-markers"
 
 [tool.coverage.run]
 source = ["src/biodiagram"]
-omit = ["*/tests/*"
-
-]
+omit = ["*/tests/*"]
 
 [tool.coverage.report]
 show_missing = true
