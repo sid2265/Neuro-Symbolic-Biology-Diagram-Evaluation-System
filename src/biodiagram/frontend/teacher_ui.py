@@ -380,6 +380,7 @@ try:
                     key=f"assignment_select_{selected_id}",
                 )
 
+                
                 selected_assessment = assessment_map[
                     selected_assessment_id
                 ]
@@ -393,13 +394,68 @@ try:
                     f"{selected_assessment['total_marks']}"
                 )
 
+                # --------------------------------------------------
+                # Day 15: Assessment Rules and Evaluation Criteria
+                # --------------------------------------------------
+
+                st.subheader("Assessment Rules and Evaluation Criteria")
+
+                with st.expander("View Assessment Rules", expanded=True):
+
+                    st.write("**Assessment Description:**")
+
+                    st.write(
+                        selected_assessment.get(
+                            "description",
+                            "No assessment description available."
+                        ) or "No assessment description available."
+                    )
+
+                    st.write("**Evaluation Rules:**")
+
+                    st.write(
+                        "- Each criterion is evaluated separately."
+                    )
+
+                    st.write(
+                        "- Marks awarded must not exceed the maximum marks "
+                        "assigned to that criterion."
+                    )
+
+                    st.write(
+                        "- The total assessment marks equal the sum of "
+                        "all rubric criteria."
+                    )
+
+                    st.write(
+                        "- Teachers should review uncertain detections "
+                        "before accepting the evaluation."
+                    )
+
                 st.write("**Rubric Criteria:**")
 
-                for criterion in selected_assessment["rubric"]:
-                    st.write(
-                        f"- {criterion['name']} "
-                        f"({criterion['max_marks']} marks)"
+                for index, criterion in enumerate(
+                    selected_assessment["rubric"],
+                    start=1
+                ):
+
+                    st.markdown(
+                        f"**{index}. {criterion['name']}**"
                     )
+
+                    st.write(
+                        f"Maximum Marks: {criterion['max_marks']}"
+                    )
+
+                    st.write(
+                        criterion.get(
+                            "description",
+                            "No criterion description available."
+                        ) or "No criterion description available."
+                    )
+
+                    st.divider()
+
 
                 if current_assessment_id == selected_assessment_id:
                     st.success(
@@ -565,20 +621,410 @@ try:
                 else:
                     st.info("No error information available.")
 
-                st.subheader("Scene Graph")
+                
+                # --------------------------------------------------
+                # Day 16: Uncertain-Case Review and Corrections
+                # --------------------------------------------------
+
+                st.divider()
+
+                st.header("Uncertain-Case Review")
+
+                st.write(
+                    "Review low-confidence detections and correct "
+                    "incorrectly recognized diagram information."
+                )
 
                 if evaluation.scene_graph:
+
                     try:
-                        graph_data = json.loads(
+                        review_graph = json.loads(
                             evaluation.scene_graph
                         )
-                        st.json(graph_data)
 
-                    except (json.JSONDecodeError, TypeError):
-                        st.code(evaluation.scene_graph)
+                        if not isinstance(review_graph, dict):
+                            raise ValueError(
+                                "Scene graph must be a JSON object."
+                            )
+
+                        # Retrieve scene graph components.
+                        graph_nodes = review_graph.get("nodes", [])
+                        graph_edges = review_graph.get("edges", [])
+                        graph_labels = review_graph.get("labels", [])
+
+                        # Confidence threshold for uncertain detections.
+                        confidence_threshold = st.slider(
+                            "Uncertainty Confidence Threshold",
+                            min_value=0.0,
+                            max_value=1.0,
+                            value=0.70,
+                            step=0.05,
+                            help=(
+                                "Elements with confidence below this "
+                                "threshold will be displayed for review."
+                            ),
+                            key=f"uncertainty_threshold_{evaluation.id}",
+                        )
+
+                        # Identify uncertain nodes, edges and labels.
+                        uncertain_nodes = [
+                            index
+                            for index, node in enumerate(graph_nodes)
+                            if (
+                                isinstance(node, dict)
+                                and isinstance(
+                                    node.get("confidence"),
+                                    (int, float),
+                                )
+                                and not isinstance(
+                                    node.get("confidence"),
+                                    bool,
+                                )
+                                and node["confidence"] < confidence_threshold
+                            )
+                        ]
+
+                        uncertain_edges = [
+                            index
+                            for index, edge in enumerate(graph_edges)
+                            if (
+                                isinstance(edge, dict)
+                                and isinstance(
+                                    edge.get("confidence"),
+                                    (int, float),
+                                )
+                                and not isinstance(
+                                    edge.get("confidence"),
+                                    bool,
+                                )
+                                and edge["confidence"] < confidence_threshold
+                            )
+                        ]
+
+                        uncertain_labels = [
+                            index
+                            for index, label in enumerate(graph_labels)
+                            if (
+                                isinstance(label, dict)
+                                and isinstance(
+                                    label.get("confidence"),
+                                    (int, float),
+                                )
+                                and not isinstance(
+                                    label.get("confidence"),
+                                    bool,
+                                )
+                                and label["confidence"] < confidence_threshold
+                            )
+                        ]
+
+                        total_uncertain = (
+                            len(uncertain_nodes)
+                            + len(uncertain_edges)
+                            + len(uncertain_labels)
+                        )
+
+                        st.metric(
+                            "Uncertain Elements Found",
+                            total_uncertain,
+                        )
+
+                        if total_uncertain == 0:
+
+                            st.success(
+                                "No low-confidence elements found "
+                                "at the selected threshold."
+                            )
+
+                        else:
+
+                            st.warning(
+                                f"{total_uncertain} uncertain elements "
+                                "require teacher review."
+                            )
+
+                            node_updates = {}
+                            edge_updates = {}
+                            label_updates = {}
+
+                            with st.form(
+                                key=f"uncertain_review_form_{evaluation.id}"
+                            ):
+
+                                # Review uncertain biological entities.
+                                if uncertain_nodes:
+
+                                    st.subheader(
+                                        "Uncertain Biological Entities"
+                                    )
+
+                                    for index in uncertain_nodes:
+
+                                        node = graph_nodes[index]
+
+                                        st.markdown(
+                                            f"**Node: "
+                                            f"{node.get('node_id', index)}**"
+                                        )
+
+                                        st.caption(
+                                            f"Confidence: "
+                                            f"{node['confidence']:.2f}"
+                                        )
+
+                                        node_updates[index] = {
+                                            "label": st.text_input(
+                                                "Correct entity label",
+                                                value=str(
+                                                    node.get("label") or ""
+                                                ),
+                                                key=(
+                                                    f"node_label_{evaluation.id}_"
+                                                    f"{index}"
+                                                ),
+                                            ),
+                                            "element_type": st.text_input(
+                                                "Correct entity type",
+                                                value=str(
+                                                    node.get("element_type") or ""
+                                                ),
+                                                key=(
+                                                    f"node_type_{evaluation.id}_"
+                                                    f"{index}"
+                                                ),
+                                            ),
+                                        }
+
+                                        st.divider()
+
+                                # Review uncertain relationships.
+                                if uncertain_edges:
+
+                                    st.subheader(
+                                        "Uncertain Relationships"
+                                    )
+
+                                    for index in uncertain_edges:
+
+                                        edge = graph_edges[index]
+
+                                        st.markdown(
+                                            f"**Relationship: "
+                                            f"{edge.get('edge_id', index)}**"
+                                        )
+
+                                        st.caption(
+                                            f"Confidence: "
+                                            f"{edge['confidence']:.2f}"
+                                        )
+
+                                        st.write(
+                                            f"Source: "
+                                            f"{edge.get('source_node_id', 'Unknown')}"
+                                        )
+
+                                        st.write(
+                                            f"Target: "
+                                            f"{edge.get('target_node_id', 'Unknown')}"
+                                        )
+
+                                        edge_updates[index] = st.text_input(
+                                            "Correct relationship type",
+                                            value=str(
+                                                edge.get("relation_type") or ""
+                                            ),
+                                            key=(
+                                                f"edge_relation_{evaluation.id}_"
+                                                f"{index}"
+                                            ),
+                                        )
+
+                                        st.divider()
+
+                                # Review uncertain recognized labels.
+                                if uncertain_labels:
+
+                                    st.subheader(
+                                        "Uncertain Recognized Labels"
+                                    )
+
+                                    for index in uncertain_labels:
+
+                                        label = graph_labels[index]
+
+                                        st.markdown(
+                                            f"**Label: "
+                                            f"{label.get('label_id', index)}**"
+                                        )
+
+                                        st.caption(
+                                            f"Confidence: "
+                                            f"{label['confidence']:.2f}"
+                                        )
+
+                                        label_updates[index] = st.text_input(
+                                            "Correct recognized text",
+                                            value=str(
+                                                label.get("text") or ""
+                                            ),
+                                            key=(
+                                                f"label_text_{evaluation.id}_"
+                                                f"{index}"
+                                            ),
+                                        )
+
+                                        st.divider()
+
+                                save_corrections = st.form_submit_button(
+                                    "Save Teacher Corrections",
+                                    use_container_width=True,
+                                )
+
+                            # Save the teacher's corrections.
+                            if save_corrections:
+
+                                corrections_made = 0
+
+                                for index, updates in node_updates.items():
+
+                                    corrected_label = updates["label"].strip()
+                                    corrected_type = (
+                                        updates["element_type"].strip()
+                                    )
+
+                                    if corrected_type:
+
+                                        if (
+                                            graph_nodes[index].get("element_type")
+                                            != corrected_type
+                                        ):
+                                            graph_nodes[index]["element_type"] = (
+                                                corrected_type
+                                            )
+                                            corrections_made += 1
+
+                                    if (
+                                        graph_nodes[index].get("label")
+                                        != (corrected_label or None)
+                                    ):
+                                        graph_nodes[index]["label"] = (
+                                            corrected_label or None
+                                        )
+                                        corrections_made += 1
+
+                                for index, corrected_relation in (
+                                    edge_updates.items()
+                                ):
+
+                                    corrected_relation = (
+                                        corrected_relation.strip()
+                                    )
+
+                                    if (
+                                        corrected_relation
+                                        and graph_edges[index].get("relation_type")
+                                        != corrected_relation
+                                    ):
+                                        graph_edges[index]["relation_type"] = (
+                                            corrected_relation
+                                        )
+                                        corrections_made += 1
+
+                                for index, corrected_text in (
+                                    label_updates.items()
+                                ):
+
+                                    corrected_text = corrected_text.strip()
+
+                                    if (
+                                        corrected_text
+                                        and graph_labels[index].get("text")
+                                        != corrected_text
+                                    ):
+                                        graph_labels[index]["text"] = (
+                                            corrected_text
+                                        )
+                                        corrections_made += 1
+
+                                try:
+
+                                    # Save the corrected scene graph.
+                                    evaluation.scene_graph = json.dumps(
+                                        review_graph,
+                                        ensure_ascii=False,
+                                    )
+
+                                    # Preserve existing evaluation feedback.
+                                    existing_feedback = evaluation.feedback
+
+                                    if existing_feedback:
+
+                                        try:
+                                            feedback_data = json.loads(
+                                                existing_feedback
+                                            )
+
+                                            if not isinstance(
+                                                feedback_data,
+                                                list,
+                                            ):
+                                                feedback_data = [
+                                                    str(feedback_data)
+                                                ]
+
+                                        except (
+                                            json.JSONDecodeError,
+                                            TypeError,
+                                        ):
+                                            feedback_data = [
+                                                existing_feedback
+                                            ]
+
+                                    else:
+                                        feedback_data = []
+
+                                    feedback_data.append(
+                                        "Teacher review completed. "
+                                        f"{corrections_made} field corrections saved."
+                                    )
+
+                                    evaluation.feedback = json.dumps(
+                                        feedback_data,
+                                        ensure_ascii=False,
+                                    )
+
+                                    db.commit()
+
+                                    st.success(
+                                        "Teacher review saved successfully! "
+                                        f"Corrections made: {corrections_made}"
+                                    )
+
+                                except SQLAlchemyError as error:
+
+                                    db.rollback()
+
+                                    st.error(
+                                        "Unable to save teacher corrections: "
+                                        f"{error}"
+                                    )
+
+                    except (
+                        json.JSONDecodeError,
+                        TypeError,
+                        ValueError,
+                    ) as error:
+
+                        st.error(
+                            f"Unable to review scene graph: {error}"
+                        )
 
                 else:
-                    st.info("Scene graph is not available.")
+
+                    st.info(
+                        "Uncertain-case review is unavailable because "
+                        "the scene graph has not been generated."
+                    )
 
 except SQLAlchemyError:
     st.error(
