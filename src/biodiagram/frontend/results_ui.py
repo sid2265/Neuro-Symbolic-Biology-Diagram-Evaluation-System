@@ -213,8 +213,6 @@ def _create_annotated_image(image, nodes):
 
     return annotated_image, annotated_count
 
-
-
 # --------------------------------------------------
 # Main results page
 # --------------------------------------------------
