@@ -3,6 +3,7 @@
 BioDiagramAI Deterministic Biological Rule Engine.
 
 Evaluates scene graph relationships against verified biological rules.
+Optionally evaluates teacher-defined assessment criteria against the same graph.
 
 Features:
 - Deterministic subject-predicate-object matching.
@@ -11,13 +12,14 @@ Features:
 - Normalizes ontology IDs and biological entity names.
 - Reports matched and unmatched rules.
 - Provides an explanation for each rule result.
-- Does not perform teacher assessment or mark deduction.
+- Applies teacher-defined required entities, relations, and criteria when supplied.
 """
 
 from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
+from biodiagram.reasoning.assessment_rules import evaluate_assessment_rules
 from biodiagram.reasoning.biological_rules import (
     get_biological_rules,
 )
@@ -133,6 +135,7 @@ def _fact_matches(
 def evaluate_biological_rules(
     scene_graph: SceneGraph,
     rules: Sequence[Mapping[str, Any]] | None = None,
+    assessment: Mapping[str, Any] | Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """
     Evaluate biological rules against a scene graph.
@@ -145,6 +148,11 @@ def evaluate_biological_rules(
             Optional biological rules. If omitted, the verified initial
             biological rules are loaded from biological_rules.py.
 
+        assessment:
+            Optional teacher assessment object with a ``rubric`` or
+            ``criteria`` array. Assessment-rule objects may also be supplied
+            in ``rules`` and will be evaluated as criteria automatically.
+
     Returns:
         Dictionary containing:
         - total_rules
@@ -155,15 +163,38 @@ def evaluate_biological_rules(
         - results
         - graph_facts
 
-    This function performs biological fact checking only.
-    It does not award marks or apply teacher assessment criteria.
+    When an assessment is supplied, the result also includes
+    ``assessment_result`` with per-criterion component evidence and marks.
     """
 
+    if rules is not None and (
+        not isinstance(rules, Sequence) or isinstance(rules, (str, bytes))
+    ):
+        raise ValueError("rules must be a sequence of rule objects")
+    supplied_rules = list(rules) if rules is not None else None
+    if supplied_rules is not None and any(
+        not isinstance(rule, Mapping) for rule in supplied_rules
+    ):
+        raise ValueError("Each rule must be a mapping")
+    embedded_assessment_rules = [
+        rule
+        for rule in (supplied_rules or [])
+        if rule.get("rule_type") == "assessment"
+        or ("criterion" in rule and "expected_fact" not in rule)
+    ]
     selected_rules = (
-        list(rules)
-        if rules is not None
+        [
+            rule
+            for rule in supplied_rules
+            if rule not in embedded_assessment_rules
+        ]
+        if supplied_rules is not None
         else get_biological_rules()
     )
+    # A teacher may pass only assessment rules in ``rules``. Keep the global
+    # biology checks active so relation criteria can be linked to those results.
+    if supplied_rules and not selected_rules and embedded_assessment_rules:
+        selected_rules = get_biological_rules()
 
     graph_facts = _get_graph_facts(scene_graph)
 
@@ -172,6 +203,8 @@ def evaluate_biological_rules(
     for rule in selected_rules:
         rule_id = str(rule.get("id", "unknown_rule"))
         expected_fact = rule.get("expected_fact", {})
+        if not isinstance(expected_fact, Mapping):
+            raise ValueError(f"Rule '{rule_id}' expected_fact must be an object")
 
         matched_fact = next(
             (
@@ -223,7 +256,7 @@ def evaluate_biological_rules(
         if result["status"] == "unmatched"
     ]
 
-    return {
+    evaluation = {
         "total_rules": len(results),
         "matched_count": len(matched_rules),
         "unmatched_count": len(unmatched_rules),
@@ -232,3 +265,15 @@ def evaluate_biological_rules(
         "results": results,
         "graph_facts": graph_facts,
     }
+
+    assessment_to_evaluate = assessment
+    if assessment_to_evaluate is None and embedded_assessment_rules:
+        assessment_to_evaluate = embedded_assessment_rules
+    if assessment_to_evaluate is not None:
+        evaluation["assessment_result"] = evaluate_assessment_rules(
+            scene_graph,
+            assessment_to_evaluate,
+            biological_rule_results=results,
+        )
+
+    return evaluation
