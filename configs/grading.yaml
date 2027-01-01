@@ -1,1 +1,82 @@
-# Grading configuration placeholder.
+
+# BioDiagramAI Grading Configuration
+#
+# Central configuration for assessment scoring, partial credit,
+# confidence-based review, and teacher verification.
+#
+# Biological criteria and maximum marks are defined separately
+# by teacher-created assessment configurations.
+
+grading:
+  version: "1.0.0"
+
+  # General scoring behaviour
+  scoring:
+    enabled: true
+    rounding_precision: 2
+    calculate_percentage: true
+    prevent_over_scoring: true
+    allow_negative_marks: false
+
+  # Partial-credit calculation
+  partial_credit:
+    enabled: true
+    method: "proportional"
+
+    # Award marks according to satisfied components.
+    formula: "max_marks * satisfied_components / total_components"
+
+    rounding_precision: 2
+    allow_zero_credit: true
+    require_component_evidence: true
+
+  # Handling of missing or incomplete evaluation evidence
+  evidence:
+    missing_evidence:
+      action: "teacher_review"
+      automatic_zero_credit: false
+
+    empty_component_results:
+      action: "raise_error"
+
+    invalid_component_results:
+      action: "raise_error"
+
+  # Confidence-based automatic handling
+  confidence:
+    enabled: true
+    auto_threshold: 0.90
+
+    confidence_levels:
+      high: 0.90
+      moderate: 0.70
+      low: 0.0
+
+    require_all_rules_matched: true
+
+    below_threshold:
+      action: "teacher_review"
+
+  # Teacher verification and manual intervention
+  teacher_review:
+    enabled: true
+    review_missing_evidence: true
+    review_low_confidence: true
+    preserve_original_automated_score: true
+    require_review_reason: true
+
+  # Deduction policies
+  # Actual deductions must be defined by the teacher's rubric.
+  deductions:
+    enabled: false
+    require_teacher_defined_policy: true
+    maximum_deduction: null
+    allow_negative_final_score: false
+
+  # Result reporting
+  reporting:
+    include_criterion_breakdown: true
+    include_component_evidence: true
+    include_confidence_details: true
+    include_teacher_review_status: true
+    include_explanations: true
