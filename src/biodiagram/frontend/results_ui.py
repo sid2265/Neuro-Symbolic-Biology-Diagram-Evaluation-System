@@ -213,6 +213,260 @@ def _create_annotated_image(image, nodes):
 
     return annotated_image, annotated_count
 
+
+def _display_grading_results(result):
+    """Display marks, explanations, confidence and grading issues."""
+
+    st.header("9. Evaluation Score and Marks")
+
+    scoring_result = (
+        _get_value(result, "scoring_result")
+        or _get_value(result, "grading_result")
+    )
+
+    explanation_result = (
+        _get_value(result, "explanation_result")
+        or _get_value(result, "explanations")
+    )
+
+    if scoring_result is None:
+        st.info(
+            "Automated assessment marks are not available yet. "
+            "The grading engine is not currently connected "
+            "to the backend evaluation response."
+        )
+    else:
+        awarded = _get_value(scoring_result, "awarded_marks")
+        total = _get_value(scoring_result, "total_marks")
+        percentage = _get_value(scoring_result, "percentage")
+
+        if awarded is not None and total is not None:
+            col1, col2 = st.columns(2)
+
+            with col1:
+                st.metric("Marks Awarded", f"{awarded} / {total}")
+
+            with col2:
+                if percentage is not None:
+                    st.metric("Percentage", f"{percentage:.1f}%")
+
+        criteria = _as_list(
+            _get_value(scoring_result, "criteria_breakdown", [])
+        )
+
+        if criteria:
+            st.subheader("Criterion-wise Marks")
+
+            criterion_data = []
+
+            for criterion in criteria:
+                criterion_data.append({
+                    "Criterion": _get_value(
+                        criterion, "criterion_name", "Unknown"
+                    ),
+                    "Awarded Marks": _get_value(
+                        criterion, "awarded_marks", 0
+                    ),
+                    "Maximum Marks": _get_value(
+                        criterion, "max_marks", 0
+                    ),
+                    "Status": _get_value(
+                        criterion, "status", "Not available"
+                    ),
+                })
+
+            st.dataframe(
+                criterion_data,
+                use_container_width=True,
+                hide_index=True,
+            )
+
+    st.divider()
+
+    st.subheader("Criterion-wise Explanations")
+
+    if explanation_result is not None:
+        overall = _get_value(
+            explanation_result, "overall_explanation"
+        )
+
+        if overall:
+            st.write(overall)
+
+        explanations = _as_list(
+            _get_value(
+                explanation_result, "criteria_explanations", []
+            )
+        )
+
+        for criterion in explanations:
+            name = _get_value(
+                criterion, "criterion_name", "Unknown criterion"
+            )
+
+            with st.expander(name):
+                st.write(
+                    _get_value(
+                        criterion, "explanation",
+                        "No explanation available."
+                    )
+                )
+
+                components = _as_list(
+                    _get_value(
+                        criterion, "component_explanations", []
+                    )
+                )
+
+                for component in components:
+                    st.write(
+                        "**Component:**",
+                        _get_value(component, "component_id", "Unknown"),
+                    )
+                    st.write(
+                        "**Status:**",
+                        _get_value(component, "status", "Unknown"),
+                    )
+                    st.write(
+                        _get_value(component, "explanation", "")
+                    )
+
+                suggestions = _as_list(
+                    _get_value(
+                        criterion, "improvement_suggestions", []
+                    )
+                )
+
+                if suggestions:
+                    st.write("**Improvement suggestions:**")
+                    for suggestion in suggestions:
+                        st.write(f"- {suggestion}")
+
+        suggestions = _as_list(
+            _get_value(
+                explanation_result, "improvement_suggestions", []
+            )
+        )
+
+        if suggestions:
+            st.subheader("Overall Improvement Suggestions")
+            for suggestion in suggestions:
+                if isinstance(suggestion, dict):
+                    st.write(
+                        "-",
+                        _get_value(suggestion, "suggestion", "")
+                    )
+                else:
+                    st.write(f"- {suggestion}")
+    else:
+        st.info("Detailed grading explanations are not available yet.")
+
+    st.divider()
+
+    st.subheader("Evaluation Confidence")
+
+    confidence_result = (
+        _get_value(result, "confidence_result")
+        or _get_value(result, "confidence")
+    )
+
+    if confidence_result is not None:
+        confidence_score = _get_value(
+            confidence_result, "confidence_score"
+        )
+
+        if confidence_score is not None:
+            st.metric(
+                "Rule Evaluation Confidence",
+                _format_confidence(confidence_score),
+            )
+
+        st.write(
+            "**Confidence level:**",
+            _get_value(confidence_result, "confidence_level", "Unknown"),
+        )
+        st.write(
+            "**Decision:**",
+            str(
+                _get_value(
+                    confidence_result, "decision", "Unknown"
+                )
+            ).replace("_", " ").title(),
+        )
+        st.write(
+            _get_value(confidence_result, "explanation", "")
+        )
+    else:
+        st.info(
+            "Rule evaluation confidence is not available in "
+            "the current backend response. Detection confidence "
+            "is displayed separately in the entity and OCR tables."
+        )
+
+    st.divider()
+
+    st.header("10. Evaluation Feedback")
+
+    feedback = _as_list(
+        _get_value(result, "feedback", [])
+    )
+
+    if feedback:
+        for message in feedback:
+            st.write(f"- {message}")
+    else:
+        st.info("No evaluation feedback is available yet.")
+
+    st.divider()
+
+    st.header("11. Detected Errors and Unsatisfied Requirements")
+
+    errors = _as_list(
+        _get_value(result, "errors", [])
+    )
+
+    if errors:
+        for error in errors:
+            st.error(str(error))
+    else:
+        st.success("No evaluation errors were reported.")
+
+    if scoring_result is not None:
+        criteria = _as_list(
+            _get_value(scoring_result, "criteria_breakdown", [])
+        )
+
+        issues_found = False
+
+        for criterion in criteria:
+            components = _as_list(
+                _get_value(criterion, "component_results", [])
+            )
+
+            for component in components:
+                if _get_value(component, "satisfied", True) is False:
+                    issues_found = True
+
+                    st.warning(
+                        "Unsatisfied requirement: "
+                        f"{_get_value(criterion, 'criterion_name', 'Unknown criterion')}"
+                    )
+
+                    st.write(
+                        "**Component type:**",
+                        _get_value(component, "component_type", "Unknown"),
+                    )
+                    st.write(
+                        "**Required:**",
+                        _get_value(component, "required", "Not available"),
+                    )
+
+        if not issues_found:
+            st.info(
+                "No unsatisfied assessment requirements "
+                "were reported in the supplied grading data."
+            )
+
 # --------------------------------------------------
 # Main results page
 # --------------------------------------------------
@@ -558,59 +812,7 @@ def render_results_page(
     st.divider()
 
     # --------------------------------------------------
-    # 11. Display evaluation score
+    # 11. Grading, explanations, confidence and errors
     # --------------------------------------------------
 
-    st.header("9. Evaluation Score")
-
-    score = (
-        _get_value(result, "score")
-        if result is not None
-        else None
-    )
-
-    if score is not None:
-        st.metric("Evaluation Score", score)
-
-    else:
-        st.info(
-            "Evaluation score is not available yet. "
-            "Automated grading will be integrated in a later stage."
-        )
-
-    # --------------------------------------------------
-    # 12. Display feedback
-    # --------------------------------------------------
-
-    st.header("10. Evaluation Feedback")
-
-    feedback = _as_list(
-        _get_value(result, "feedback", [])
-        if result is not None
-        else []
-    )
-
-    if feedback:
-
-        for message in feedback:
-            st.write(f"- {message}")
-
-    else:
-        st.info("No evaluation feedback is available yet.")
-
-    # --------------------------------------------------
-    # 13. Display evaluation errors
-    # --------------------------------------------------
-
-    errors = _as_list(
-        _get_value(result, "errors", [])
-        if result is not None
-        else []
-    )
-
-    if errors:
-
-        st.header("11. Evaluation Errors")
-
-        for error in errors:
-            st.error(str(error))
+    _display_grading_results(result)
